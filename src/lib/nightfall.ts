@@ -25,8 +25,8 @@ function nightfall(ctx: CanvasRenderingContext2D) {
 		const f = Math.max(0, Math.min(1, t));
 		return f * f * (3 - 2 * f);
 	};
-	// The shadow travels from the lower right towards the sunlit rim.
-	const dusk = (x: number, y: number) => 0.52 - 0.23 * x - 0.13 * y;
+	// The first settlement responds almost immediately, then dusk moves northwest.
+	const dusk = (x: number, y: number) => 0.4 - 0.38 * x - 0.2 * y;
 	function road(
 		x: number,
 		y: number,
@@ -68,7 +68,7 @@ function nightfall(ctx: CanvasRenderingContext2D) {
 		ctx.beginPath();
 		ctx.arc(0, 0, 1, 0, tau);
 		ctx.clip();
-		const edge = 1.95 - level * 3.9;
+		const edge = 1.68 - level * 3.36;
 		const shadow = ctx.createLinearGradient(
 			edge + 0.8,
 			(edge + 0.8) * 0.55,
@@ -79,7 +79,8 @@ function nightfall(ctx: CanvasRenderingContext2D) {
 		shadow.addColorStop(1, "#06091600");
 		ctx.fillStyle = shadow;
 		ctx.fill();
-		ctx.globalAlpha = smooth(level);
+		// Bring up the blue rim early, before the first streets light up.
+		ctx.globalAlpha = level / (0.2 + 0.8 * level);
 		ctx.fillStyle = atmosphere;
 		ctx.fill();
 		ctx.globalCompositeOperation = "lighter";
@@ -106,7 +107,7 @@ export function initNightfall(moon: HTMLButtonElement) {
 	const radius = canvas.width / 2;
 	ctx.setTransform(radius, 0, 0, radius, radius, radius);
 	const motion = matchMedia("(prefers-reduced-motion: reduce)");
-	let draw: ReturnType<typeof nightfall> | undefined;
+	const render = nightfall(ctx);
 	let level = 0;
 	let frame = 0;
 
@@ -116,7 +117,6 @@ export function initNightfall(moon: HTMLButtonElement) {
 		const night = moon.getAttribute("aria-pressed") !== "true";
 		moon.setAttribute("aria-pressed", String(night));
 		moon.title = night ? "Restore moonlight" : "Light up the night side of the moon";
-		const render = (draw ??= nightfall(ctx));
 		const start = performance.now();
 		const from = level;
 		function advance(now: number) {
