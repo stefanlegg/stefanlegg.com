@@ -66,9 +66,18 @@ const { ...headTags } = Astro.props;
   /* Crossfade content without morphing the height of different pages. */
   ::view-transition-group(page-content) { animation: none; }
 
+  ::view-transition-group(traveller) {
+    animation-duration: 540ms;
+    animation-timing-function: var(--ease-out);
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(traveller) { animation: none; }
+  }
+
   /* Transition snapshots sit above the document. Carry the overlays into that
      layer too, preserving their normal stacking order without fading them. */
-  ::view-transition-group(vignette) { z-index: 9996; animation: none; }
+  ::view-transition-group(vignette) { animation: none; }
   ::view-transition-group(grain) { z-index: 9998; animation: none; }
 
   /* Star field canvas */
@@ -78,7 +87,7 @@ const { ...headTags } = Astro.props;
 
   /* Vignette */
   .vignette {
-    position: fixed; inset: 0; z-index: 9996; pointer-events: none;
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 45%, rgba(6, 7, 12, 0.5) 80%, rgba(6, 7, 12, 0.8) 100%);
   }
 

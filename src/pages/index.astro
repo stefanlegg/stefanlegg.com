@@ -1,6 +1,8 @@
 ---
 import { getCollection } from "astro:content";
 
+import FeaturedWork from "@/components/FeaturedWork.astro";
+import LunarOrbit from "@/components/LunarOrbit.astro";
 import PostCard from "@/components/PostCard.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -14,26 +16,28 @@ const posts = (await getCollection("posts", ({ data }) => !data.isDraft)).sort(
 const companies = [...new Set(work.map((w) => w.company))];
 const grouped = companies.map((company) => ({
 	company,
-	items: work.filter((w) => w.company === company),
+	items: work.filter((w) => !w.demo && w.company === company),
 }));
 ---
 
 <Layout>
   <div class="hero">
-    <h1 class="hero-name"><strong>Stefan</strong> Legg</h1>
-    <div class="hero-role">Software Engineer</div>
-    <div class="hero-sub">15+ years building for the web &mdash; currently at <a href="https://shopify.com" target="_blank" rel="noopener" class="shopify-link">Shopify</a></div>
-  </div>
-
-  <div class="section">
-    <h2 class="section-label">About</h2>
-    <div class="section-text">
-      I've been building for the web for <strong>over 15 years</strong> — everything from scrappy experiments to tools used by <strong>millions around the world</strong>. These days, I'm focused on React, TypeScript, and making commerce better for everyone.
+    <div class="identity">
+      <h1 class="hero-name"><strong>Stefan</strong> Legg</h1>
+      <div class="hero-role">Software Engineer</div>
+      <LunarOrbit />
     </div>
+    <p class="intro">
+      I’ve spent over 15 years building for the web. At
+      <a href="https://shopify.com" target="_blank" rel="noopener" class="shopify-link">Shopify</a>,
+      I work on catalogs, pricing, and checkout.
+    </p>
   </div>
 
+  <FeaturedWork />
+
   <div class="section">
-    <h2 class="section-label">Work</h2>
+    <h2 class="section-label">More work</h2>
     <div class="changelog">
       {grouped.map((group) => (
         <div class="changelog-group">
@@ -115,7 +119,8 @@ const grouped = companies.map((company) => ({
 
 <style>
   .hero {
-    padding: 56px 0 48px;
+    position: relative;
+    padding: 74px 0 82px;
     animation: hero-enter 240ms var(--ease-out) both;
   }
   @keyframes hero-enter {
@@ -135,9 +140,9 @@ const grouped = companies.map((company) => ({
   }
   .hero-name {
     font-family: var(--font-body);
-    font-size: clamp(48px, 12vw, 76px);
+    font-size: clamp(54px, 10vw, 86px);
     font-weight: 200; line-height: 1.0;
-    color: var(--text); letter-spacing: -0.5px;
+    color: var(--text); letter-spacing: -0.025em;
     text-shadow: 0 0 40px rgba(160, 128, 196, 0.18);
   }
   .hero-name :global(strong) { font-weight: 600; }
@@ -147,14 +152,18 @@ const grouped = companies.map((company) => ({
     color: var(--accent); margin-top: 18px;
     text-shadow: 0 0 12px var(--accent-glow);
   }
-  .hero-sub {
-    font-family: var(--font-mono); font-size: 14px;
-    color: var(--text-label); margin-top: 10px;
-    letter-spacing: 1px;
+  .intro {
+    margin-top: 24px;
+    width: 55%;
+    font-size: clamp(21px, 3vw, 26px);
+    font-weight: 350;
+    color: var(--text-body);
+    line-height: 1.5;
+    text-wrap: pretty;
   }
   .shopify-link {
-    color: var(--text-label);
-    text-decoration: none;
+    color: var(--text);
+    border-bottom: 1px solid #80708e;
     transition: color 0.2s ease;
   }
   .shopify-link:hover { color: #8bba6a; }
@@ -171,15 +180,8 @@ const grouped = companies.map((company) => ({
   .section-label::after {
     content: ''; flex: 1; height: 1px; background: var(--text-rule);
   }
-  .section-text {
-    font-size: 24px; font-weight: 300; line-height: 1.85;
-    color: var(--text-body);
-  }
-  .section-text :global(strong) { color: var(--text-strong); font-weight: 500; }
-
   .changelog { display: flex; flex-direction: column; gap: 0; }
 
-  .changelog-group { }
   .changelog-group + .changelog-group { margin-top: 32px; }
 
   .changelog-company {
@@ -286,8 +288,11 @@ const grouped = companies.map((company) => ({
   }
 
   @media (max-width: 600px) {
-    .hero { padding: 40px 0 36px; }
-    .hero-name { font-size: clamp(44px, 12vw, 48px); }
+    .hero { padding: 56px 0 40px; }
+    .identity { position: relative; }
+    .hero-name { font-size: 11.5vw; }
+    .hero-role { font-size: clamp(10px, 2.8vw, 14px); letter-spacing: .18em; margin-top: 14px; }
+    .intro { width: 100%; margin-top: 12vw; font-size: 21px; }
     .changelog-entries { padding-left: 16px; }
     .changelog-name { font-size: 20px; }
     .footer { flex-direction: column; gap: 6px; text-align: center; }

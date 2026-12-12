@@ -1,4 +1,5 @@
 export type WorkItem = {
+	demo?: "bundle" | "price" | "volume";
 	title: string;
 	description: string;
 	link: string;
@@ -9,6 +10,7 @@ export type WorkItem = {
 const work: WorkItem[] = [
 	{
 		title: "Compare-at Pricing",
+		demo: "price",
 		description:
 			"Shipped compare-at price support for catalogs, showing original vs. discounted prices per audience.",
 		link: "https://shopify.dev/docs/apps/build/b2b/manage-catalogs",
@@ -25,6 +27,7 @@ const work: WorkItem[] = [
 	},
 	{
 		title: "Cart Transform",
+		demo: "bundle",
 		description:
 			"Helped build cart transformation functions for price overrides, bundle expansion, and line item customization at checkout.",
 		link: "https://www.shopify.com/editions/summer2023#cart-transform-api",
@@ -33,6 +36,7 @@ const work: WorkItem[] = [
 	},
 	{
 		title: "Quantity Rules & Volume Pricing",
+		demo: "volume",
 		description:
 			"Shipped order minimums, maximums, and increments for catalogs to support real wholesale purchasing workflows.",
 		link: "https://www.shopify.com/editions/summer2023#b2b-volume-pricing",

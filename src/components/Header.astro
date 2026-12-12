@@ -1,4 +1,5 @@
 ---
+import Satellite from "./Satellite.astro";
 import removeTrailingSlash from "@/utils/removeTrailingSlash";
 
 const pathname = removeTrailingSlash(Astro.url.pathname);
@@ -6,20 +7,63 @@ const pathname = removeTrailingSlash(Astro.url.pathname);
 
 <nav class="nav">
   <div class="nav-links">
+    {pathname !== "/" && <div class="visitor" transition:name="traveller"><Satellite /></div>}
+    <svg class="trail" viewBox="0 0 240 20" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 10L48 5L99 10L165 17L207 6L240 10" fill="none" stroke="currentColor" stroke-width=".8"/>
+      <circle cx="48" cy="5" r="1.5"/><circle cx="165" cy="17" r="1.3"/><circle cx="207" cy="6" r="1.5"/>
+    </svg>
     <a href="/" aria-current={pathname === "/" ? "page" : undefined} class:list={["nav-link", { active: pathname === "/" }]}>Home</a>
     <a href="/posts" aria-current={pathname.startsWith("/posts") ? "page" : undefined} class:list={["nav-link", { active: pathname.startsWith("/posts") }]}>Posts</a>
     <a href="/bookmarks" aria-current={pathname.startsWith("/bookmarks") ? "page" : undefined} class:list={["nav-link", { active: pathname.startsWith("/bookmarks") }]}>Bookmarks</a>
   </div>
 </nav>
 
+<script>
+  // Remember only which of the three stars have been lit on this browser.
+  document.addEventListener("astro:page-load", () => {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(".nav-link")) {
+      const key = "stefanlegg:star:" + link.pathname;
+      try {
+        if (link.hasAttribute("aria-current")) localStorage.setItem(key, "1");
+        link.toggleAttribute("data-lit", localStorage.getItem(key) === "1");
+      } catch {
+        // Current and hovered stars still work without storage.
+      }
+    }
+  });
+</script>
+
 <style>
+  .visitor { position: absolute; width: 46px; right: -74px; top: 7px; filter: brightness(1.7); }
+  .trail {
+    position: absolute; top: -12px; left: 10%; width: 73%; height: 20px;
+    color: var(--accent-bright); fill: currentColor; opacity: .17; pointer-events: none;
+    transition: opacity 300ms ease;
+  }
+  .nav-links:is(:hover, :focus-within) .trail,
+  .nav-links:has(.nav-link[data-lit] ~ .nav-link[data-lit] ~ .nav-link[data-lit]) .trail { opacity: .65; }
+  .nav-link::before {
+    content: ""; position: absolute; left: 50%; top: -5px;
+    width: 6px; height: 6px; border-radius: 50%; transform: translateX(-50%);
+    background: #564968; transition: background 180ms ease, box-shadow 180ms ease;
+  }
+  .nav-link[data-lit]::before { background: var(--accent); }
+  .nav-link:is(:hover,:focus-visible,.active)::before {
+    background: #f3e7ff; box-shadow: 0 0 9px 2px #be90ff99;
+  }
+  @media (max-width: 540px) {
+    .visitor { width: 32px; right: calc(50% - 16px); top: -36px; }
+  }
+  @media (max-width: 370px) {
+    .nav .nav-link { font-size: 12px; letter-spacing: 1px; }
+  }
   .nav {
     display: flex; justify-content: center; align-items: center;
-    padding: 64px 0 20px;
+    padding: 44px 0 12px;
   }
-  .nav-links { display: flex; gap: 24px; }
+  .nav-links { position: relative; display: flex; gap: 24px; }
   .nav-link {
-    display: inline-flex; align-items: center;
+    position: relative; display: inline-flex; align-items: center;
     min-height: 44px; padding: 8px 6px;
     border-bottom: 2px solid transparent;
     font-family: var(--font-mono); font-size: 14px; font-weight: 400;

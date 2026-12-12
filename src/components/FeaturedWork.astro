@@ -1,0 +1,198 @@
+---
+import work from "@/data/work";
+import Satellite from "./Satellite.astro";
+
+const descriptions = {
+  bundle: "I helped build the Shopify functions that split a bundle into separate cart lines. Try it with this satellite kit.",
+  price: "I shipped compare-at pricing for catalogs. Switch from retail to wholesale to see how the same kit can show a different discount.",
+  volume: "I built ordering rules for wholesale catalogs. These kits come in pairs, with a lower price per kit when you order four or more.",
+};
+const demos = (["bundle", "price", "volume"] as const).map(key => ({
+  ...work.find(item => item.demo === key)!,
+  copy: descriptions[key],
+}));
+---
+<section aria-labelledby="selected" class="featured">
+  <div class="heading">
+    <h2 id="selected">Selected work</h2>
+    <div class="pager">
+      <button aria-label="Previous project" data-step="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>
+      </button>
+      <span class="count">01 / 03</span>
+      <button aria-label="Next project" data-step="1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="demos">
+    <div aria-live="polite">
+      {demos.map(item => (
+        <article data-demo={item.demo}>
+          <h3>{item.title}</h3>
+          <p>{item.copy}</p>
+          {item.demo === "bundle" && (
+            <button class="expand" aria-controls="kit" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M6 12h12M12 6v12"/></svg>
+              <span>Expand bundle</span>
+            </button>
+          )}
+          {item.demo === "price" && (
+            <div class="controls" role="group" aria-label="Catalog">
+              <button aria-pressed="true" data-catalog="retail">Retail</button>
+              <button aria-pressed="false" data-catalog="wholesale">Wholesale</button>
+            </div>
+          )}
+          {item.demo === "volume" && (
+            <div class="controls" role="group" aria-label="Number of satellite kits">
+              {[2, 4, 6].map(q => <button aria-pressed={q === 2 ? "true" : "false"} data-quantity={q}>{q} kits</button>)}
+            </div>
+          )}
+          <a href={item.link} class="fallback">Read more about {item.title} ↗</a>
+        </article>
+      ))}
+    </div>
+    <figure id="kit">
+      <Satellite diagram />
+      <figcaption aria-live="polite" aria-atomic="true">
+        <span class="detail">1 × Satellite kit</span>
+        <span class="value">1 cart line</span>
+      </figcaption>
+    </figure>
+  </div>
+  {demos.map(item => (
+    <div class="source" data-source={item.demo} hidden>
+      <span>{item.techs.join(" · ")}</span>
+      <a href={item.link} target="_blank" rel="noopener noreferrer">
+        {item.link.includes("shopify.dev") ? "Shopify Docs" : "Shopify Editions"} ↗
+      </a>
+    </div>
+  ))}
+</section>
+
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const root = document.querySelector<HTMLElement>(".featured");
+    if (!root) return;
+    const articles = root.querySelectorAll<HTMLElement>("article");
+    const sources = root.querySelectorAll<HTMLElement>("[data-source]");
+    const figure = root.querySelector<HTMLElement>("figure")!;
+    const detail = root.querySelector<HTMLElement>(".detail")!;
+    const value = root.querySelector<HTMLElement>(".value")!;
+    const expand = root.querySelector<HTMLButtonElement>(".expand")!;
+    const count = root.querySelector<HTMLElement>(".count")!;
+    let current = 0;
+
+    function render() {
+      const active = articles[current];
+      const demo = active.dataset.demo;
+      const expanded = demo === "bundle" && expand.getAttribute("aria-expanded") === "true";
+      figure.dataset.expanded = String(expanded);
+      delete figure.dataset.kits;
+      delete figure.dataset.audience;
+      if (demo === "bundle") {
+        expand.querySelector("span")!.textContent = expanded ? "Reassemble kit" : "Expand bundle";
+        detail.textContent = expanded ? "1 body · 2 arrays · 1 dish" : "1 × Satellite kit";
+        value.textContent = expanded ? "3 cart lines" : "1 cart line";
+      } else if (demo === "price") {
+        const wholesale = active.querySelector('[data-catalog="wholesale"][aria-pressed="true"]');
+        figure.dataset.audience = wholesale ? "wholesale" : "retail";
+        detail.textContent = wholesale ? "Wholesale kit" : "Retail kit";
+        const original = document.createElement("s");
+        original.textContent = "$120";
+        value.replaceChildren(original, wholesale ? "  $84" : "  $108");
+      } else {
+        const quantity = Number(active.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.dataset.quantity);
+        figure.dataset.kits = String(quantity);
+        const price = quantity >= 4 ? 70 : 84;
+        detail.textContent = quantity + " kits × $" + price;
+        value.textContent = "$" + quantity * price + " total";
+      }
+    }
+
+    function select(index: number) {
+      current = (index + articles.length) % articles.length;
+      articles.forEach((article, i) => { article.hidden = i !== current; });
+      sources.forEach((source, i) => { source.hidden = i !== current; });
+      count.textContent = [current + 1, articles.length].map(n => String(n).padStart(2, "0")).join(" / ");
+      render();
+    }
+
+    root.querySelectorAll<HTMLButtonElement>("[data-step]").forEach(button => {
+      button.onclick = () => select(current + Number(button.dataset.step));
+    });
+    expand.onclick = () => {
+      expand.setAttribute("aria-expanded", String(expand.getAttribute("aria-expanded") !== "true"));
+      render();
+    };
+    root.querySelectorAll(".controls").forEach(group => {
+      const options = group.querySelectorAll("button");
+      options.forEach(option => {
+        option.onclick = () => {
+          options.forEach(item => item.setAttribute("aria-pressed", String(item === option)));
+          render();
+        };
+      });
+    });
+    select(0);
+    root.classList.add("ready");
+  });
+</script>
+
+<style>
+  .featured { padding-bottom: 38px; }
+  .heading, .pager, .source:not([hidden]), figcaption, button, .controls {
+    display: flex;
+    align-items: center;
+  }
+  .heading { gap: 16px; margin-bottom: 22px; }
+  h2, .pager, button, .source, figcaption {
+    font: 400 12px/1.6 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+    color: var(--text-label);
+  }
+  h2 { display: flex; flex: 1; gap: 14px; align-items: center; font-size: 14px; letter-spacing: 3px; }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--text-faint); }
+  .pager { margin-right: -10px; }
+  .count { font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  button { justify-content: center; min-height: 44px; min-width: 44px; color: var(--accent-bright); transition: color 160ms; }
+  button svg { width: 20px; stroke: currentColor; stroke-width: 1.4; fill: none; }
+  button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+  button:hover, a:hover { color: var(--text); }
+  .demos { display: grid; grid-template-columns: 49% 48%; gap: 3%; align-items: center; }
+  h3 { color: var(--text); font-size: clamp(32px, 5.4vw, 46px); line-height: 1.1; font-weight: 450; text-wrap: balance; }
+  p { color: var(--text-body); font-size: 21px; font-weight: 350; line-height: 1.5; margin: 14px 0; text-wrap: pretty; }
+  .expand { gap: 12px; color: #d8b9f9; }
+  .expand svg { width: 25px; stroke-width: 1; transition: transform 360ms var(--ease-out); }
+  .expand[aria-expanded="true"] svg { transform: rotate(135deg); }
+  .controls { gap: 18px; }
+  .controls button { border-bottom: 1px solid transparent; color: var(--text-label); }
+  .controls button[aria-pressed="true"] { border-color: currentColor; color: #d8b9f9; }
+  .controls button:hover { color: var(--text); }
+  figure { background: radial-gradient(ellipse, #49306630, transparent 68%); }
+  figcaption, .source { justify-content: space-between; border-top: 1px solid #ccc7ff30; }
+  figcaption { padding-top: 12px; color: #c6bfda; letter-spacing: 0; text-transform: none; gap: 6px; }
+  .value { color: #cfafea; white-space: pre; }
+  .value :global(s) { color: var(--text-muted); }
+  .source { margin-top: 30px; padding-top: 15px; font-size: 11px; letter-spacing: 1px; }
+  .source a { padding-block: 10px; }
+  .ready article:not([hidden]) { animation: reveal 220ms var(--ease-out); }
+  @keyframes reveal { from { opacity: .25; } }
+  .ready .fallback, .featured:not(.ready) :is(.controls, .expand, .pager, figure) { display: none; }
+  .featured:not(.ready) .demos { display: block; }
+  .fallback { color: var(--accent-bright); display: block; margin-bottom: 28px; }
+  @media (max-width: 700px) {
+    .heading { gap: 6px; }
+    h2 { font-size: 12px; letter-spacing: 2px; gap: 8px; }
+    .pager, figcaption { font-size: 11px; letter-spacing: 0; }
+    .demos { display: block; }
+    p { font-size: 20px; }
+    figure { max-width: 350px; margin: 8px auto 0; }
+    .source { letter-spacing: 0; font-size: 10px; gap: 10px; flex-wrap: wrap; }
+  }
+  @media (max-width: 375px) {
+    figcaption { font-size: 10px; }
+    h2 { letter-spacing: 1px; }
+  }
+</style>
