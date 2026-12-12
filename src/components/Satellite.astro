@@ -76,16 +76,16 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
       <>
         <g class="fleet">
           <g class="first-pair">
-            <use href="#kit-craft" style="translate: -57.5px 0" />
-            <use href="#kit-craft" style="translate: 57.5px 0" />
+            <use href="#kit-craft" transform="translate(-57.5 0) scale(.36)" />
+            <use href="#kit-craft" transform="translate(57.5 0) scale(.36)" />
           </g>
           <g class="second-pair">
-            <use href="#kit-craft" style="translate: -57.5px 0" />
-            <use href="#kit-craft" style="translate: 57.5px 0" />
+            <use href="#kit-craft" transform="translate(-57.5 0) scale(.36)" />
+            <use href="#kit-craft" transform="translate(57.5 0) scale(.36)" />
           </g>
           <g class="third-pair">
-            <use href="#kit-craft" style="translate: 0 -65px" />
-            <use href="#kit-craft" style="translate: 0 25px" />
+            <use href="#kit-craft" transform="translate(0 -65) scale(.36)" />
+            <use href="#kit-craft" transform="translate(0 25) scale(.36)" />
           </g>
         </g>
         <g class="tag" transform="translate(100 33) rotate(-12)">
@@ -130,7 +130,7 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
     display: none;
   }
 
-  /* Keep each pair mounted so a mid-flight quantity change can reverse smoothly. */
+  /* Only move the parent groups. Each pair keeps its spacing throughout the flight. */
   :global([data-kits]) svg { overflow: hidden; }
   .fleet {
     --shift: 0px;
@@ -139,30 +139,15 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
     --shift: -57.5px;
   }
   .fleet > g {
-    transition: transform 520ms cubic-bezier(.25, .7, .25, 1);
+    transition: transform 560ms cubic-bezier(.28, .12, .2, 1);
   }
   .first-pair { transform: translate(var(--shift), -65px); }
-  :global([data-kits="2"]) .first-pair { transform: translateY(-20px); }
   .second-pair { transform: translate(var(--shift), 25px); }
-  .third-pair { transform: translateX(115px); }
+  .third-pair { transform: translate(255px, -24px); }
 
-  .fleet use {
-    transform: translate(0, 0) rotate(0deg) scale(.36);
-    transition: transform 540ms cubic-bezier(.22, .78, .28, 1), opacity 300ms ease-out;
-  }
-  .fleet use + use { transition-delay: 50ms; }
-  :global([data-kits="2"]) .second-pair use,
-  :global([data-kits]:not([data-kits="6"])) .third-pair use {
-    opacity: 0;
-    transition-duration: 360ms, 270ms;
-    transition-timing-function: cubic-bezier(.23, .64, .45, 1), ease-in-out;
-  }
-  :global([data-kits="2"]) .second-pair use {
-    transform: translate(-18px, 65px) rotate(-14deg) scale(.25);
-  }
-  :global([data-kits]:not([data-kits="6"])) .third-pair use {
-    transform: translate(65px, -22px) rotate(14deg) scale(.25);
-  }
+  :global([data-kits="2"]) .first-pair { transform: translate(0, -20px); }
+  :global([data-kits="2"]) .second-pair { transform: translate(-24px, 150px); }
+  :global([data-kits="6"]) .third-pair { transform: translate(115px, 0); }
 
   .part {
     transition: transform 580ms var(--ease-out);
