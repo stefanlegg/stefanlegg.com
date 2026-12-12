@@ -7,6 +7,7 @@ import PostCard from "@/components/PostCard.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import Layout from "@/layouts/Layout.astro";
 
+import presentation from "@/data/presentation";
 import work from "@/data/work";
 
 const posts = (await getCollection("posts", ({ data }) => !data.isDraft)).sort(
@@ -24,14 +25,13 @@ const grouped = companies.map((company) => ({
   <div class="hero">
     <div class="identity">
       <h1 class="hero-name"><strong>Stefan</strong> Legg</h1>
-      <div class="hero-role">Software Engineer</div>
+      <div class="hero-role">
+        Senior Engineer
+        <span>@ <a href="https://shopify.com" target="_blank" rel="noopener" class="shopify-link">Shopify</a></span>
+      </div>
       <LunarOrbit />
     </div>
-    <p class="intro">
-      I’ve spent over 15 years building for the web. At
-      <a href="https://shopify.com" target="_blank" rel="noopener" class="shopify-link">Shopify</a>,
-      I work on catalogs, pricing, and checkout.
-    </p>
+    <p class="intro">{presentation.description}</p>
   </div>
 
   <FeaturedWork />
@@ -147,22 +147,22 @@ const grouped = companies.map((company) => ({
   }
   .hero-name :global(strong) { font-weight: 600; }
   .hero-role {
-    font-family: var(--font-mono); font-size: 16px; font-weight: 400;
-    letter-spacing: 4px; text-transform: uppercase;
+    font-family: var(--font-mono); font-size: clamp(13px, 2vw, 16px); font-weight: 400;
+    letter-spacing: .2em; text-transform: uppercase;
     color: var(--accent); margin-top: 18px;
     text-shadow: 0 0 12px var(--accent-glow);
   }
   .intro {
     margin-top: 24px;
-    width: 55%;
+    width: 50%;
     font-size: clamp(21px, 3vw, 26px);
     font-weight: 350;
     color: var(--text-body);
     line-height: 1.5;
-    text-wrap: pretty;
+    text-wrap: balance;
   }
   .shopify-link {
-    color: var(--text);
+    color: var(--accent-bright);
     border-bottom: 1px solid #80708e;
     transition: color 0.2s ease;
   }
@@ -291,8 +291,9 @@ const grouped = companies.map((company) => ({
     .hero { padding: 56px 0 40px; }
     .identity { position: relative; }
     .hero-name { font-size: 11.5vw; }
-    .hero-role { font-size: clamp(10px, 2.8vw, 14px); letter-spacing: .18em; margin-top: 14px; }
-    .intro { width: 100%; margin-top: 12vw; font-size: 21px; }
+    .hero-role { font-size: clamp(11px, 3vw, 14px); letter-spacing: .18em; margin-top: 14px; }
+    .hero-role span { display: block; }
+    .intro { width: 100%; margin-top: 9vw; font-size: 21px; }
     .changelog-entries { padding-left: 16px; }
     .changelog-name { font-size: 20px; }
     .footer { flex-direction: column; gap: 6px; text-align: center; }
