@@ -312,6 +312,14 @@ export function initStarfield(c: HTMLCanvasElement): void {
 	let lastTime = performance.now();
 	let animationId: number | null = null;
 
+	let pulse: { x: number; y: number; radius: number; start: number } | undefined;
+	if (import.meta.env.DEV) {
+		document.addEventListener("moon-pulse", (event) => {
+			pulse = { ...(event as CustomEvent).detail, start: performance.now() };
+		});
+		document.addEventListener("astro:before-swap", () => { pulse = undefined; });
+	}
+
 	document.addEventListener("click", (e: MouseEvent) => {
 		const cx = e.clientX;
 		const cy = e.clientY;
@@ -334,14 +342,40 @@ export function initStarfield(c: HTMLCanvasElement): void {
 		ctx.clearRect(0, 0, w, h);
 		const parallaxX = (mouseX - 0.5) * -4;
 		const parallaxY = (mouseY - 0.5) * -4;
+		let radius = 0;
+		if (import.meta.env.DEV && pulse) {
+			const t = Math.max(0, (now - pulse.start) / 1800);
+			if (t >= 1) pulse = undefined;
+			else {
+				radius = pulse.radius + Math.hypot(w, h) * (1 - (1 - t) ** 2) * .85;
+				const wave = ctx.createRadialGradient(pulse.x, pulse.y, Math.max(0, radius - 110), pulse.x, pulse.y, radius);
+				wave.addColorStop(0, "transparent");
+				wave.addColorStop(.94, "#ac88ff24");
+				wave.addColorStop(.99, "#e2cfffad");
+				wave.addColorStop(1, "transparent");
+				ctx.globalAlpha = 1 - t;
+				ctx.fillStyle = wave;
+				ctx.fillRect(0, 0, w, h);
+				ctx.globalAlpha = 1;
+			}
+		}
 		for (const s of stars) {
 			const twinkle = Math.sin(now * 0.001 * s.s * 1000 + s.phase);
 			const a = Math.max(0.05, Math.min(0.9, s.baseA + twinkle * 0.25));
-			const sx = s.x + parallaxX;
-			const sy = s.y + parallaxY;
+			let sx = s.x + parallaxX;
+			let sy = s.y + parallaxY;
+			let spark = 0;
+			if (import.meta.env.DEV && pulse) {
+				const dx = sx - pulse.x;
+				const dy = sy - pulse.y;
+				const distance = Math.hypot(dx, dy) || 1;
+				spark = Math.exp(-(((distance - radius + 55) / 85) ** 2));
+				sx += dx * spark * 36 / distance;
+				sy += dy * spark * 36 / distance;
+			}
 			ctx.beginPath();
-			ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
-			ctx.fillStyle = "rgba(208,216,234," + a + ")";
+			ctx.arc(sx, sy, s.r + spark * 1.8, 0, Math.PI * 2);
+			ctx.fillStyle = "rgba(208,216,234," + (a + spark) + ")";
 			ctx.fill();
 		}
 		nextShootingStarTime -= dt;

@@ -1,0 +1,57 @@
+<div id="moon-experiments" role="group" aria-label="Preview a moon effect" hidden>
+  <span>Moon effect</span>
+  {["Spiral", "Nightfall", "Pulse", "Original"].map(label => (
+    <button type="button" data-effect={label.toLowerCase()} aria-pressed="false">{label}</button>
+  ))}
+</div>
+
+<style>
+  #moon-experiments:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 clamp(12px, 3vw, 26px);
+    margin: -14px 0 20px;
+    font: 400 13px/1.5 var(--font-mono);
+    color: var(--text-label);
+  }
+  span {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+  }
+  button { min-height: 44px; }
+  button:hover, button:focus-visible { color: var(--text); }
+  button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+  button[aria-pressed="true"] {
+    color: #d6b4fa;
+    text-decoration: underline;
+    text-underline-offset: 7px;
+  }
+  @media (max-width: 600px) {
+    span { width: 100%; }
+    #moon-experiments:not([hidden]) { font-size: clamp(11px, 3vw, 13px); justify-content: space-between; }
+  }
+
+  :global(.sky .moon-art) {
+    position: absolute;
+    width: 200%;
+    height: 200%;
+    inset: -50%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 480ms ease;
+  }
+  :global(.sky button[data-scene] .moon-art) { opacity: 1; }
+  :global(.sky button[data-scene][aria-pressed="true"] .signature) { opacity: 0; }
+  :global(.sky button[data-scene="spiral"][aria-pressed="true"]) {
+    box-shadow: none;
+    background: transparent;
+  }
+  :global(.sky button[data-scene="spiral"][aria-pressed="true"] img) { opacity: 0; }
+  :global(.sky button[data-scene="nightfall"][aria-pressed="true"]) {
+    box-shadow: -2px -2px 4px #cee6ff, -5px -4px 24px #659cff85, 0 0 2px #afbbff;
+  }
+  :global(.sky button[data-scene="nightfall"][aria-pressed="true"] img) { opacity: .22; }
+</style>

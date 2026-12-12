@@ -43,6 +43,11 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
       moon.setAttribute("aria-pressed", String(eclipse));
       moon.title = eclipse ? "Restore moonlight" : "Eclipse the moon";
     };
+    if (import.meta.env.DEV) {
+      import("../lib/moon-effects").then(({ setupMoon }) => {
+        if (moon.isConnected) setupMoon(moon);
+      });
+    }
   });
 </script>
 

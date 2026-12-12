@@ -3,6 +3,7 @@ import { getCollection } from "astro:content";
 
 import FeaturedWork from "@/components/FeaturedWork.astro";
 import LunarOrbit from "@/components/LunarOrbit.astro";
+import MoonExperiments from "@/components/MoonExperiments.astro";
 import PostCard from "@/components/PostCard.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -38,6 +39,7 @@ const grouped = companies.map((company) => ({
     </p>
   </div>
 
+  {import.meta.env.DEV && <MoonExperiments />}
   <FeaturedWork />
 
   <div class="section">
