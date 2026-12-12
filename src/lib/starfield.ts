@@ -66,7 +66,8 @@ export function initStarfield(c: HTMLCanvasElement): void {
 			s.x *= sx;
 			s.y *= sy;
 		}
-		if (reducedMotion.matches) drawStatic();
+		// Resizing clears the bitmap, and a hidden tab may not get another frame yet.
+		drawStatic();
 	});
 
 	let mouseX = 0.5;
@@ -386,8 +387,8 @@ export function initStarfield(c: HTMLCanvasElement): void {
 		shootingStars.length = 0;
 		satellites.length = 0;
 		debrisList.length = 0;
-		if (reducedMotion.matches) drawStatic();
-		else {
+		drawStatic();
+		if (!reducedMotion.matches) {
 			lastTime = performance.now();
 			animationId = requestAnimationFrame(draw);
 		}

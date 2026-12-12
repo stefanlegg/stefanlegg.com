@@ -17,7 +17,8 @@ const { ...headTags } = Astro.props;
 <html lang="en" transition:animate="none">
   <SEOTags {...headTags} />
   <body>
-    <canvas class="stars" id="stars" transition:persist></canvas>
+    <!-- Keep the drawing loop attached even when routes render different transition elements. -->
+    <canvas class="stars" id="stars" transition:persist="starfield"></canvas>
     <div class="grain" transition:persist transition:name="grain" transition:animate="none"></div>
     <div class="vignette" transition:persist transition:name="vignette" transition:animate="none"></div>
 

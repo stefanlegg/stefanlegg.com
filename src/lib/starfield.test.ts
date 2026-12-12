@@ -26,6 +26,19 @@ function setup(reduced: boolean) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
+it("paints before the first frame and keeps one loop across page loads and resizes", async () => {
+  const { canvas, context, frames, resize } = setup(false);
+  const { initStarfield } = await import("./starfield");
+  initStarfield(canvas as unknown as HTMLCanvasElement);
+  expect(context.fill).toHaveBeenCalled();
+  context.fill.mockClear();
+  initStarfield(canvas as unknown as HTMLCanvasElement);
+  expect(context.fill).not.toHaveBeenCalled();
+  resize.dispatchEvent(new Event("resize"));
+  expect(context.fill).toHaveBeenCalled();
+  expect(frames.size).toBe(1);
+});
+
 it("stops and resumes exactly one starfield loop when the motion preference changes", async () => {
   const { motion, context, canvas, frames } = setup(false);
   const { initStarfield } = await import("./starfield");
