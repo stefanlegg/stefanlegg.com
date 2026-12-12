@@ -1,3 +1,4 @@
+import { emitWave, stopWave, type WaveMode } from "./moon-wave";
 // Development-only comparison of moon interactions. All art uses a unit moon radius.
 const tau = 2 * Math.PI;
 const random = Math.random;
@@ -68,38 +69,10 @@ function galaxy(ctx: CanvasRenderingContext2D) {
 	};
 }
 
+// Keep the same settlements through dusk, dawn, and interrupted transitions.
 function nightfall(ctx: CanvasRenderingContext2D) {
-	ctx.clearRect(-2, -2, 4, 4);
-	ctx.save();
-	ctx.beginPath();
-	ctx.arc(0, 0, 1, 0, tau);
-	ctx.clip();
-	const atmosphere = ctx.createRadialGradient(0.1, 0.12, 0.52, 0.1, 0.12, 1.17);
-	atmosphere.addColorStop(0, "#06112a33");
-	atmosphere.addColorStop(0.72, "#24509555");
-	atmosphere.addColorStop(0.94, "#619fffc9");
-	atmosphere.addColorStop(1, "#f0fcff");
-	ctx.fillStyle = atmosphere;
-	ctx.fill();
-	ctx.globalCompositeOperation = "lighter";
-
-	// Connect clusters of settlement lights with winding, branching roads.
-	const road = (x: number, y: number, heading: number, length: number, depth: number) => {
-		for (let i = 0; i < length; i++) {
-			heading += (random() - 0.5) * 0.68;
-			x += 0.014 * Math.cos(heading);
-			y += 0.014 * Math.sin(heading);
-			if (x * x + y * y > 0.97) return;
-			if (depth && random() < 0.07)
-				road(x, y, heading + (random() < 0.5 ? 1 : -1), length * 0.45, depth - 1);
-			if (random() > 0.8) continue;
-			const size = 0.003 + random() ** 3 * 0.009;
-			ctx.fillStyle = random() > 0.75 ? "#fff0be" : "#ff9834bb";
-			ctx.fillRect(x + random() * 0.012, y + random() * 0.012, size, size);
-			if (size > 0.009) glow(ctx, x, y, 0.035, "#ff872532");
-		}
-	};
-	for (const [x, y] of [
+	const lights: { x: number; y: number; size: number; color: string; start: number }[] = [];
+	const cities = [
 		[-0.48, 0.12],
 		[-0.66, -0.4],
 		[0.06, -0.23],
@@ -107,14 +80,88 @@ function nightfall(ctx: CanvasRenderingContext2D) {
 		[0.5, 0.04],
 		[0.67, 0.51],
 		[-0.17, 0.62],
-	]) {
-		glow(ctx, x, y, 0.14, "#ffa83d6b");
-		for (let i = 0; i < 6; i++) road(x, y, (i * tau) / 6, 14 + random() * 22, 2);
+	];
+	const smooth = (t: number) => {
+		const f = Math.max(0, Math.min(1, t));
+		return f * f * (3 - 2 * f);
+	};
+	// The shadow travels from the lower right towards the sunlit rim.
+	const dusk = (x: number, y: number) => 0.52 - 0.23 * x - 0.13 * y;
+	function road(
+		x: number,
+		y: number,
+		heading: number,
+		length: number,
+		depth: number,
+		start: number,
+	) {
+		for (let i = 0; i < length; i++) {
+			heading += (random() - 0.5) * 0.68;
+			x += 0.014 * Math.cos(heading);
+			y += 0.014 * Math.sin(heading);
+			if (x * x + y * y > 0.97) return;
+			if (depth && random() < 0.07)
+				road(x, y, heading + (random() < 0.5 ? 1 : -1), length * 0.45, depth - 1, start + 0.025);
+			if (random() > 0.8) continue;
+			lights.push({
+				x: x + random() * 0.012,
+				y: y + random() * 0.012,
+				size: 0.003 + random() ** 3 * 0.009,
+				color: random() > 0.75 ? "#fff0be" : "#ff9834bb",
+				start: Math.min(0.94, start + 0.003 * i + random() * 0.04),
+			});
+		}
 	}
-	ctx.restore();
+	for (const [x, y] of cities) {
+		for (let i = 0; i < 6; i++)
+			road(x, y, (i * tau) / 6, 14 + random() * 22, 2, dusk(x, y) + 0.085 * random());
+	}
+	const atmosphere = ctx.createRadialGradient(0.1, 0.12, 0.52, 0.1, 0.12, 1.17);
+	atmosphere.addColorStop(0, "#06112a33");
+	atmosphere.addColorStop(0.72, "#24509555");
+	atmosphere.addColorStop(0.94, "#619fffc9");
+	atmosphere.addColorStop(1, "#f0fcff");
+	return (level: number) => {
+		ctx.clearRect(-2, -2, 4, 4);
+		if (level === 0) return;
+		ctx.save();
+		ctx.beginPath();
+		ctx.arc(0, 0, 1, 0, tau);
+		ctx.clip();
+		const edge = 1.95 - level * 3.9;
+		const shadow = ctx.createLinearGradient(
+			edge + 0.8,
+			(edge + 0.8) * 0.55,
+			edge - 0.8,
+			(edge - 0.8) * 0.55,
+		);
+		shadow.addColorStop(0, "#060916cf");
+		shadow.addColorStop(1, "#06091600");
+		ctx.fillStyle = shadow;
+		ctx.fill();
+		ctx.globalAlpha = smooth(level);
+		ctx.fillStyle = atmosphere;
+		ctx.fill();
+		ctx.globalCompositeOperation = "lighter";
+		for (const [x, y] of cities) {
+			ctx.globalAlpha = smooth((level - dusk(x, y) + 0.05) / 0.16);
+			glow(ctx, x, y, 0.14, "#ffa83d72");
+		}
+		for (const light of lights) {
+			if (level <= light.start) continue;
+			ctx.globalAlpha = smooth((level - light.start) / 0.055);
+			ctx.fillStyle = light.color;
+			ctx.fillRect(light.x, light.y, light.size, light.size);
+			if (light.size > 0.009) glow(ctx, light.x, light.y, 0.035, "#ff872532");
+		}
+		ctx.restore();
+	};
 }
 
 const titles = {
+	echo: "Send a pulse that echoes from bright stars",
+	trace: "Reveal constellations with a pulse",
+	relay: "Signal the satellite to switch between night and day",
 	spiral: "Scatter the moon into a spiral galaxy",
 	nightfall: "Light up the night side of the moon",
 	pulse: "Send a pulse through the stars",
@@ -137,74 +184,105 @@ export function setupMoon(moon: HTMLButtonElement) {
 	moon.append(art);
 	const motion = matchMedia("(prefers-reduced-motion: reduce)");
 	const query = new URLSearchParams(location.search).get("moon");
-	let effect: Effect = query && Object.hasOwn(titles, query) ? (query as Effect) : "spiral";
+	let effect: Effect = query && Object.hasOwn(titles, query) ? (query as Effect) : "relay";
 	let frame = 0;
 	let animation: Animation | undefined;
+	let reply: Animation | undefined;
 	let spiral: ReturnType<typeof galaxy> | undefined;
+	let drawNight: ReturnType<typeof nightfall> | undefined;
+	let level = 0;
 
-	function reset() {
+	function stop() {
 		cancelAnimationFrame(frame);
 		animation?.cancel();
+		reply?.cancel();
+		stopWave();
+	}
+
+	function reset() {
+		stop();
+		level = 0;
 		delete moon.dataset.scene;
+		moon.style.removeProperty("--night");
 		moon.setAttribute("aria-pressed", "false");
-		moon.setAttribute("aria-label", titles[effect]);
 		moon.title = titles[effect];
-		if (effect === "pulse" && !motion.matches) moon.removeAttribute("aria-pressed");
-		for (const option of options)
-			option.setAttribute("aria-pressed", String(option.dataset.effect === effect));
+		if ((effect === "pulse" || effect === "echo" || effect === "trace") && !motion.matches)
+			moon.removeAttribute("aria-pressed");
+	}
+
+	function pulse(mode: WaveMode) {
+		emitWave(moon, mode);
+		if (mode === "relay") {
+			reply = document
+				.querySelector(".sky .craft")
+				?.animate(
+					[
+						{ filter: "brightness(1.75)" },
+						{ filter: "brightness(3) drop-shadow(0 0 6px #ffd398)", offset: 0.25 },
+						{ filter: "brightness(1.75)" },
+					],
+					{ duration: 680, delay: 270 },
+				);
+		}
+		animation = moon.animate(
+			[
+				{ filter: "brightness(1)" },
+				{ filter: "brightness(1.55)", boxShadow: "0 0 34px #c5a1ff", offset: 0.12 },
+				{ filter: "brightness(1)" },
+			],
+			{ duration: 1300, easing: "ease-out" },
+		);
+	}
+
+	function toggleNight() {
+		stop();
+		const night = moon.getAttribute("aria-pressed") !== "true";
+		moon.setAttribute("aria-pressed", String(night));
+		moon.title = night ? "Restore moonlight" : titles[effect];
+		moon.dataset.scene = "nightfall";
+		const render = (drawNight ??= nightfall(ctx));
+		if (effect === "relay" && !motion.matches) pulse("relay");
+		const start = performance.now();
+		const from = level;
+		function advance(now: number) {
+			const elapsed = Math.max(0, now - start);
+			const step = motion.matches ? 1 : elapsed / (night ? 2450 : 2100);
+			level = night ? Math.min(1, from + step) : Math.max(0, from - step);
+			render(level);
+			moon.style.setProperty("--night", String(level));
+			if (level !== (night ? 1 : 0)) frame = requestAnimationFrame(advance);
+			else if (!night) delete moon.dataset.scene;
+		}
+		advance(start);
 	}
 
 	function play() {
+		if (effect === "nightfall" || effect === "relay") {
+			toggleNight();
+			return;
+		}
+		const restore = moon.getAttribute("aria-pressed") === "true";
 		reset();
-		if (effect === "pulse") {
+		if (restore) return;
+		if (effect === "pulse" || effect === "echo" || effect === "trace") {
 			ctx.clearRect(-2, -2, 4, 4);
-			const rect = moon.getBoundingClientRect();
 			moon.dataset.scene = effect;
-			if (motion.matches) {
-				ctx.strokeStyle = "#c1acff";
-				ctx.lineWidth = 0.012;
-				for (const r of [1.08, 1.24, 1.48]) {
-					ctx.beginPath();
-					ctx.arc(0, 0, r, 0, tau);
-					ctx.stroke();
-				}
-				moon.setAttribute("aria-pressed", "true");
-				moon.title = "Restore moonlight";
+			if (!motion.matches) {
+				pulse(effect);
 				return;
 			}
-			animation = moon.animate(
-				[
-					{ filter: "brightness(1)" },
-					{ filter: "brightness(1.55)", boxShadow: "0 0 34px #c5a1ff", offset: 0.12 },
-					{ filter: "brightness(1)" },
-				],
-				{ duration: 1300, easing: "ease-out" },
-			);
-			document.dispatchEvent(
-				new CustomEvent("moon-pulse", {
-					detail: {
-						x: rect.left + rect.width / 2,
-						y: rect.top + rect.height / 2,
-						radius: rect.width / 2,
-					},
-				}),
-			);
-			return;
+			ctx.strokeStyle = "#c1acff";
+			ctx.lineWidth = 0.012;
+			for (const r of [1.08, 1.24, 1.48]) {
+				ctx.beginPath();
+				ctx.arc(0, 0, r, 0, tau);
+				ctx.stroke();
+			}
 		}
 		moon.setAttribute("aria-pressed", "true");
 		moon.title = "Restore moonlight";
-		if (effect === "original") return;
+		if (effect !== "spiral") return;
 		moon.dataset.scene = effect;
-		if (effect === "nightfall") {
-			nightfall(ctx);
-			if (!motion.matches) {
-				animation = art.animate(
-					[{ clipPath: "circle(0% at 70% 62%)" }, { clipPath: "circle(52% at 70% 62%)" }],
-					{ duration: 1350, easing: "cubic-bezier(.28,.5,.4,1)" },
-				);
-			}
-			return;
-		}
 		const draw = (spiral ??= galaxy(ctx));
 		const start = performance.now();
 		function animate(now: number) {
@@ -215,21 +293,25 @@ export function setupMoon(moon: HTMLButtonElement) {
 		animate(start);
 	}
 
-	reset();
+	function select(next: Effect) {
+		const keepNight =
+			moon.dataset.scene === "nightfall" && (next === "nightfall" || next === "relay");
+		effect = next;
+		if (!keepNight) reset();
+		moon.setAttribute("aria-label", titles[effect]);
+		for (const option of options)
+			option.setAttribute("aria-pressed", String(option.dataset.effect === effect));
+	}
+
+	select(effect);
 	picker.hidden = false;
-	moon.onclick = () => (moon.getAttribute("aria-pressed") === "true" ? reset() : play());
+	moon.onclick = play;
 	for (const option of options) {
 		option.onclick = () => {
-			effect = option.dataset.effect as Effect;
+			const next = option.dataset.effect as Effect;
+			if (effect !== next) select(next);
 			play();
 		};
 	}
-	document.addEventListener(
-		"astro:before-swap",
-		() => {
-			cancelAnimationFrame(frame);
-			animation?.cancel();
-		},
-		{ once: true },
-	);
+	document.addEventListener("astro:before-swap", stop, { once: true });
 }

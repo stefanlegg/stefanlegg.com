@@ -1,6 +1,6 @@
 <div id="moon-experiments" role="group" aria-label="Preview a moon effect" hidden>
   <span>Moon effect</span>
-  {["Spiral", "Nightfall", "Pulse", "Original"].map(label => (
+  {["Pulse", "Echo", "Trace", "Relay", "Nightfall", "Spiral", "Original"].map(label => (
     <button type="button" data-effect={label.toLowerCase()} aria-pressed="false">{label}</button>
   ))}
 </div>
@@ -10,7 +10,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 clamp(12px, 3vw, 26px);
+    gap: 0 clamp(12px, 2vw, 24px);
     margin: -14px 0 20px;
     font: 400 13px/1.5 var(--font-mono);
     color: var(--text-label);
@@ -29,9 +29,9 @@
     text-decoration: underline;
     text-underline-offset: 7px;
   }
-  @media (max-width: 600px) {
-    span { width: 100%; }
-    #moon-experiments:not([hidden]) { font-size: clamp(11px, 3vw, 13px); justify-content: space-between; }
+  @media (max-width: 775px) {
+    span { grid-column: 1 / -1; }
+    #moon-experiments:not([hidden]) { display: grid; grid-template-columns: repeat(4, 1fr); font-size: clamp(11px, 3vw, 13px); gap: 0 4px; }
   }
 
   :global(.sky .moon-art) {
@@ -50,8 +50,10 @@
     background: transparent;
   }
   :global(.sky button[data-scene="spiral"][aria-pressed="true"] img) { opacity: 0; }
-  :global(.sky button[data-scene="nightfall"][aria-pressed="true"]) {
-    box-shadow: -2px -2px 4px #cee6ff, -5px -4px 24px #659cff85, 0 0 2px #afbbff;
+  :global(.sky button[data-scene="nightfall"]) {
+    box-shadow: -2px -2px 4px rgb(206 230 255 / var(--night, 0)),
+      -5px -4px 24px rgb(101 156 255 / calc(var(--night, 0) * .55));
+    transition: none;
   }
-  :global(.sky button[data-scene="nightfall"][aria-pressed="true"] img) { opacity: .22; }
+  :global(.sky button[data-scene="nightfall"] .moon-art) { transition: none; }
 </style>

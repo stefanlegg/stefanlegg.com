@@ -78,13 +78,13 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
   }
   button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 6px; }
   button:hover { box-shadow: -4px -3px 22px #bc9bff40; }
-  button[aria-pressed="true"] { box-shadow: -2px -2px 2px #e0c8ff, -5px -4px 36px #a27bee88; }
+  button[aria-pressed="true"]:where(:not([data-scene])) { box-shadow: -2px -2px 2px #e0c8ff, -5px -4px 36px #a27bee88; }
   img { transition: opacity 600ms ease; }
-  button[aria-pressed="true"] img { opacity: .08; }
+  button[aria-pressed="true"]:where(:not([data-scene])) img { opacity: .08; }
   .signature { opacity: 0; transition: opacity 360ms ease; filter: drop-shadow(0 0 4px #c795ff); }
   .signature path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 900ms var(--ease-out); }
-  button[aria-pressed="true"] .signature { opacity: 1; }
-  button[aria-pressed="true"] path { stroke-dashoffset: 0; }
+  button[aria-pressed="true"]:where(:not([data-scene])) .signature { opacity: 1; }
+  button[aria-pressed="true"]:where(:not([data-scene])) path { stroke-dashoffset: 0; }
   .near { z-index: 2; }
   /* Change stacking order at the ends of the ellipse, clear of the lunar limb. */
   .trajectory { transform: rotate(-33deg); animation: depth 42s steps(1) infinite; z-index: 3; }
