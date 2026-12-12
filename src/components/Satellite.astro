@@ -75,12 +75,18 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
     diagram && (
       <>
         <g class="fleet">
-          {Array.from({ length: 6 }, (_, i) => (
-            <use
-              href="#kit-craft"
-              transform={`translate(${((i % 3) - 1) * 115} ${i < 3 ? -65 : 25}) scale(.36)`}
-            />
-          ))}
+          <g class="first-pair">
+            <use href="#kit-craft" style="translate: -57.5px 0" />
+            <use href="#kit-craft" style="translate: 57.5px 0" />
+          </g>
+          <g class="second-pair">
+            <use href="#kit-craft" style="translate: -57.5px 0" />
+            <use href="#kit-craft" style="translate: 57.5px 0" />
+          </g>
+          <g class="third-pair">
+            <use href="#kit-craft" style="translate: 0 -65px" />
+            <use href="#kit-craft" style="translate: 0 25px" />
+          </g>
         </g>
         <g class="tag" transform="translate(100 33) rotate(-12)">
           <path d="M-27-11Q-52-49-5-37" stroke-width="1" />
@@ -120,20 +126,44 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
     display: inline;
   }
   :global([data-audience="wholesale"]) .retail,
-  :global([data-kits]) .single,
-  :global([data-kits="2"]) .fleet use:nth-child(n + 3),
-  :global([data-kits="4"]) .fleet use:nth-child(n + 5) {
+  :global([data-kits]) .single {
     display: none;
   }
-  :global([data-kits="2"]) .fleet {
-    transform: translate(57px, 45px);
+
+  /* Keep each pair mounted so a mid-flight quantity change can reverse smoothly. */
+  :global([data-kits]) svg { overflow: hidden; }
+  .fleet {
+    --shift: 0px;
   }
-  :global([data-kits="4"]) .fleet use:nth-child(3) {
-    transform: translate(0, 25px) scale(0.36);
+  :global([data-kits="6"]) .fleet {
+    --shift: -57.5px;
   }
-  :global([data-kits="4"]) .fleet {
-    transform: translateX(57px);
+  .fleet > g {
+    transition: transform 520ms cubic-bezier(.25, .7, .25, 1);
   }
+  .first-pair { transform: translate(var(--shift), -65px); }
+  :global([data-kits="2"]) .first-pair { transform: translateY(-20px); }
+  .second-pair { transform: translate(var(--shift), 25px); }
+  .third-pair { transform: translateX(115px); }
+
+  .fleet use {
+    transform: translate(0, 0) rotate(0deg) scale(.36);
+    transition: transform 540ms cubic-bezier(.22, .78, .28, 1), opacity 300ms ease-out;
+  }
+  .fleet use + use { transition-delay: 50ms; }
+  :global([data-kits="2"]) .second-pair use,
+  :global([data-kits]:not([data-kits="6"])) .third-pair use {
+    opacity: 0;
+    transition-duration: 360ms, 270ms;
+    transition-timing-function: cubic-bezier(.23, .64, .45, 1), ease-in-out;
+  }
+  :global([data-kits="2"]) .second-pair use {
+    transform: translate(-18px, 65px) rotate(-14deg) scale(.25);
+  }
+  :global([data-kits]:not([data-kits="6"])) .third-pair use {
+    transform: translate(65px, -22px) rotate(14deg) scale(.25);
+  }
+
   .part {
     transition: transform 580ms var(--ease-out);
   }
