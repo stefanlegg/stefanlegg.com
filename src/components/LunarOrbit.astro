@@ -1,7 +1,5 @@
 ---
 import Satellite from "./Satellite.astro";
-
-const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-35],[12,28],[48,34]];
 ---
 <div class="sky">
   <svg viewBox="-200 -200 400 400" fill="none" stroke="#b699de" aria-hidden="true">
@@ -15,12 +13,9 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
     <circle cx="-66" cy="-119" r="2.2" fill="#ccb0fa"/>
     <path d="M-116 -98v20m-10 -10h20M96 83v14m-7 -7h14" stroke-width=".8"/>
   </svg>
-  <button aria-label="Eclipse the moon to reveal Stefan’s constellation" aria-pressed="false" title="Eclipse the moon" type="button">
+  <button aria-label="Nightfall" aria-pressed="false" title="Light up the night side of the moon" type="button" disabled>
     <img src="/moon.webp" width="600" height="600" alt="" fetchpriority="high"/>
-    <svg class="signature" viewBox="-96 -96 192 192" fill="none" aria-hidden="true">
-      <path d="M-12-30L-42-34L-54-7L-20 4L-26 31L-57 27M22-35L12 28L48 34" stroke="#bc9be6" stroke-width=".85" pathLength="1"/>
-      {signature.map(([cx,cy]) => <circle cx={cx} cy={cy} r="2" fill="#eeeaff"/>)}
-    </svg>
+    <canvas width="400" height="400" aria-hidden="true"></canvas>
   </button>
   <svg class="near" viewBox="-200 -200 400 400" fill="none" stroke="#c7a5ed" aria-hidden="true">
     <g transform="rotate(-33)">
@@ -35,19 +30,11 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
 </div>
 
 <script>
+  import { initNightfall } from "@/lib/nightfall";
+
   document.addEventListener("astro:page-load", () => {
     const moon = document.querySelector<HTMLButtonElement>(".sky button");
-    if (!moon) return;
-    moon.onclick = () => {
-      const eclipse = moon.getAttribute("aria-pressed") !== "true";
-      moon.setAttribute("aria-pressed", String(eclipse));
-      moon.title = eclipse ? "Restore moonlight" : "Eclipse the moon";
-    };
-    if (import.meta.env.DEV) {
-      import("../lib/moon-effects").then(({ setupMoon }) => {
-        if (moon.isConnected) setupMoon(moon);
-      });
-    }
+    if (moon) initNightfall(moon);
   });
 </script>
 
@@ -63,7 +50,7 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
     pointer-events: none;
     background: radial-gradient(closest-side, #45305e77, transparent 95%);
   }
-  .sky > svg, .trajectory, .signature { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sky > svg, .trajectory, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   button {
     position: absolute;
     inset: 26%;
@@ -74,17 +61,13 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
     border-radius: 50%;
     pointer-events: auto;
     cursor: pointer;
-    transition: box-shadow 600ms ease;
   }
   button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 6px; }
   button:hover { box-shadow: -4px -3px 22px #bc9bff40; }
-  button[aria-pressed="true"]:where(:not([data-scene])) { box-shadow: -2px -2px 2px #e0c8ff, -5px -4px 36px #a27bee88; }
-  img { transition: opacity 600ms ease; }
-  button[aria-pressed="true"]:where(:not([data-scene])) img { opacity: .08; }
-  .signature { opacity: 0; transition: opacity 360ms ease; filter: drop-shadow(0 0 4px #c795ff); }
-  .signature path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 900ms var(--ease-out); }
-  button[aria-pressed="true"]:where(:not([data-scene])) .signature { opacity: 1; }
-  button[aria-pressed="true"]:where(:not([data-scene])) path { stroke-dashoffset: 0; }
+  button.nightfall {
+    box-shadow: -2px -2px 4px rgb(206 230 255 / var(--night, 0)),
+      -5px -4px 24px rgb(101 156 255 / calc(var(--night, 0) * .55));
+  }
   .near { z-index: 2; }
   /* Change stacking order at the ends of the ellipse, clear of the lunar limb. */
   .trajectory { transform: rotate(-33deg); animation: depth 42s steps(1) infinite; z-index: 3; }

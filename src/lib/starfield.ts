@@ -1,5 +1,3 @@
-import { drawWave, reactToWave, stopWave } from "./moon-wave";
-
 let initialized = false;
 
 export function initStarfield(c: HTMLCanvasElement): void {
@@ -336,19 +334,14 @@ export function initStarfield(c: HTMLCanvasElement): void {
 		ctx.clearRect(0, 0, w, h);
 		const parallaxX = (mouseX - 0.5) * -4;
 		const parallaxY = (mouseY - 0.5) * -4;
-		const front = import.meta.env.DEV ? drawWave(ctx, stars, now, parallaxX, parallaxY) : undefined;
 		for (const s of stars) {
 			const twinkle = Math.sin(now * 0.001 * s.s * 1000 + s.phase);
 			const a = Math.max(0.05, Math.min(0.9, s.baseA + twinkle * 0.25));
-			let sx = s.x + parallaxX;
-			let sy = s.y + parallaxY;
-			let spark = 0;
-			if (front) {
-				({ x: sx, y: sy, spark } = reactToWave(ctx, front, sx, sy, s.r));
-			}
+			const sx = s.x + parallaxX;
+			const sy = s.y + parallaxY;
 			ctx.beginPath();
-			ctx.arc(sx, sy, s.r + spark * 1.8, 0, Math.PI * 2);
-			ctx.fillStyle = "rgba(208,216,234," + (a + spark) + ")";
+			ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+			ctx.fillStyle = "rgba(208,216,234," + a + ")";
 			ctx.fill();
 		}
 		nextShootingStarTime -= dt;
@@ -389,7 +382,6 @@ export function initStarfield(c: HTMLCanvasElement): void {
 	}
 
 	function updateMotion() {
-		if (import.meta.env.DEV) stopWave();
 		if (animationId !== null) cancelAnimationFrame(animationId);
 		animationId = null;
 		shootingStars.length = 0;
