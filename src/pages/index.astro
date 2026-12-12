@@ -41,7 +41,7 @@ const grouped = companies.map((company) => ({
   <FeaturedWork />
 
   <div class="section">
-    <h2 class="section-label">More work</h2>
+    <h2 class="section-label" id="more-work">More work</h2>
     <div class="changelog">
       {grouped.map((group) => (
         <div class="changelog-group">
@@ -56,7 +56,7 @@ const grouped = companies.map((company) => ({
                   <span class="changelog-arrow">&nearr;</span>
                 </div>
                 <p class="changelog-desc">{item.description}</p>
-                <span class="changelog-techs">{item.techs.join(" · ")}</span>
+                <span class="changelog-details">{item.details.join(" · ")}</span>
               </a>
             ))}
           </div>
@@ -263,7 +263,7 @@ const grouped = companies.map((company) => ({
     color: var(--text-body);
   }
 
-  .changelog-techs {
+  .changelog-details {
     font-family: var(--font-mono); font-size: 14px;
     color: var(--text-label); letter-spacing: 0.5px;
   }

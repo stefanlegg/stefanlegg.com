@@ -62,7 +62,7 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
   </div>
   {demos.map(item => (
     <div class="source" data-source={item.demo} hidden>
-      <span>{item.techs.join(" · ")}</span>
+      <span>{item.details.join(" · ")}</span>
       <a href={item.link} target="_blank" rel="noopener noreferrer">
         {item.link.includes("shopify.dev") ? "Shopify Docs" : "Shopify Editions"} ↗
       </a>
