@@ -93,6 +93,9 @@ const signature = [[-12,-30],[-42,-34],[-54,-7],[-20,4],[-26,31],[-57,27],[22,-3
   }
   @keyframes depth { 50% { z-index: 0; } }
   @keyframes orbit { to { offset-distance: 100%; } }
+  /* Hold the landing point until the shared satellite finishes its flight. */
+  :global(html:active-view-transition) .trajectory,
+  :global(html:active-view-transition) .craft { animation-play-state: paused; }
   @media (prefers-reduced-motion: reduce) {
     .trajectory, .craft { animation: none; }
   }
