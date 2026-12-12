@@ -7,7 +7,6 @@ import PostCard from "@/components/PostCard.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import Layout from "@/layouts/Layout.astro";
 
-import presentation from "@/data/presentation";
 import work from "@/data/work";
 
 const posts = (await getCollection("posts", ({ data }) => !data.isDraft)).sort(
@@ -31,7 +30,12 @@ const grouped = companies.map((company) => ({
       </div>
       <LunarOrbit />
     </div>
-    <p class="intro">{presentation.description}</p>
+    <p class="intro">
+      I’ve spent over 16 years building for the web. These days, I work on
+      <a href="https://help.shopify.com/en/manual/markets/customizations/catalogs" target="_blank" rel="noopener noreferrer">catalogs</a>,
+      <a href="https://help.shopify.com/en/manual/markets" target="_blank" rel="noopener noreferrer">markets</a>, and
+      <a href="https://help.shopify.com/en/manual/products/product-status#sales-channel-availability" target="_blank" rel="noopener noreferrer">publishing</a>.
+    </p>
   </div>
 
   <FeaturedWork />
@@ -160,6 +164,16 @@ const grouped = companies.map((company) => ({
     color: var(--text-body);
     line-height: 1.5;
     text-wrap: balance;
+  }
+  .intro a {
+    color: var(--text);
+    text-decoration: underline 1px rgba(187, 154, 221, .65);
+    text-underline-offset: .18em;
+    transition: color 160ms ease, text-decoration-color 160ms ease;
+  }
+  .intro a:is(:hover, :focus-visible) {
+    color: var(--accent-bright);
+    text-decoration-color: currentColor;
   }
   .shopify-link {
     color: var(--accent-bright);
