@@ -88,6 +88,8 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
       const demo = active.dataset.demo;
       const expanded = demo === "bundle" && expand.getAttribute("aria-expanded") === "true";
       figure.dataset.expanded = String(expanded);
+      // Animate changes within Volume Pricing, never the initial formation on entry.
+      figure.toggleAttribute("data-animate-fleet", demo === "volume" && figure.hasAttribute("data-kits"));
       delete figure.dataset.kits;
       delete figure.dataset.audience;
       if (demo === "bundle") {

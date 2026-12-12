@@ -138,7 +138,7 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   :global([data-kits="6"]) .fleet {
     --shift: -57.5px;
   }
-  .fleet > g {
+  :global([data-animate-fleet]) .fleet > g {
     transition: transform 560ms cubic-bezier(.28, .12, .2, 1);
   }
   .first-pair { transform: translate(var(--shift), -65px); }
