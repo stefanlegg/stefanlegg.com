@@ -20,7 +20,7 @@ const presentation: Presentation = {
 			link: "https://x.com/stefanlegg",
 		},
 		{
-			label: "Github",
+			label: "GitHub",
 			link: "https://github.com/stefanlegg",
 		},
 	],

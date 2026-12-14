@@ -21,7 +21,25 @@
   <path d="M-21-3Q-21-19 0-19T21-3Q21 15 0 15T-21-3Z" fill="url(#visor-glass)" stroke="currentColor" />
   <path d="M-18 7Q-3-3 19 4Q16 15 0 15Q-13 15-18 7Z" fill="currentColor" stroke="none" opacity=".65" />
   <path d="M-18 7Q-3-3 19 4" fill="none" stroke="currentColor" />
+  <!-- The same amber lights appear beyond the visor horizon at nightfall. -->
+  <g class="reflection" stroke="none">
+    <path d="M-18 7Q-3-3 19 4Q16 15 0 15Q-13 15-18 7Z" fill="#070f28" />
+    <path d="M-17 7Q-3-2 18 4" fill="none" stroke="#90cdff" />
+    <path d="M-12 7L-8 6L-6 8L1 6L6 8L13 6M-3 7L-1 11L5 10L6 8" stroke="#ffab59" fill="none" stroke-width=".9" stroke-dasharray="1 1.5" />
+    <circle cx="-6" cy="8" r="1" fill="#ffe1ab" />
+    <circle cx="6" cy="8" r="1.25" fill="#ffca72" />
+    <circle cx="1" cy="6" r=".85" fill="#fff0bf" />
+  </g>
   <path d="M-16-6Q-14-13-6-14" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" />
   <path d="M10-13L11-10L14-9L11-8L10-5L9-8L6-9L9-10Z" fill="white" stroke="none" />
   <path d="M-5 19H5" stroke-width="2" />
 </g>
+<style>
+  /* Pass the state through <use> to each visor in the diagram. */
+  :global(main:has(.sky [aria-pressed="true"])) { --city-lights: 1; }
+  .reflection {
+    opacity: var(--city-lights, 0);
+    transition: opacity .8s ease;
+    transition-delay: calc(var(--city-lights, 0) * .45s);
+  }
+</style>

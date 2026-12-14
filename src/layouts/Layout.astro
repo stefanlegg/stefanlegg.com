@@ -23,11 +23,13 @@ const { ...headTags } = Astro.props;
     <div class="grain" transition:persist transition:name="grain" transition:animate="none"></div>
     <div class="vignette" transition:persist transition:name="vignette" transition:animate="none"></div>
 
-    <div class="page">
-      <Header />
-      <main transition:name="page-content" transition:animate={fade({ duration: "190ms" })}>
-        <slot />
-      </main>
+    <div class="page-clip">
+      <div class="page">
+        <Header />
+        <main transition:name="page-content" transition:animate={fade({ duration: "190ms" })}>
+          <slot />
+        </main>
+      </div>
     </div>
 
     <div class="scroll-secret">
@@ -109,6 +111,7 @@ const { ...headTags } = Astro.props;
     background-size: 200px;
   }
 
+  .page-clip { overflow-x: clip; }
   .page {
     max-width: 840px; margin: 0 auto;
     padding: 0 32px 120px; position: relative; z-index: 1;

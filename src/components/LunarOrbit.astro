@@ -1,9 +1,30 @@
 ---
 import Satellite from "./Satellite.astro";
+
+// Traces live outside the satellite's orbit and share the moon's coordinate system.
+const traces = [
+  [[-170, -91], [-160, -129], [-129, -117], [-117, -153], [-82, -149]],
+  [[76, 136], [106, 123], [128, 99], [139, 73], [177, 65], [167, 99], [128, 99]],
+];
 ---
 <div class="sky">
+  <div class="dust" aria-hidden="true"></div>
+  <svg class="atlas" viewBox="-200 -200 400 400" aria-hidden="true">
+    {traces.map(points => (
+      <g>
+        <polyline points={points.map(point => point.join(",")).join(" ")} pathLength="1" />
+        {points.map(([x, y], i) => (
+          <circle cx={x} cy={y} r={i % 3 ? 1.35 : 2} />
+        ))}
+      </g>
+    ))}
+    {[[57, -127], [-108, 133], [151, -22], [-159, 16]].map(([x, y], i) => (
+      <path transform={`translate(${x} ${y}) scale(${i % 2 ? .6 : 1})`} d="M0-8Q.7-.6 6 0Q.7.6 0 8Q-.7.6-6 0Q-.7-.6 0-8" />
+    ))}
+  </svg>
   <svg viewBox="-200 -200 400 400" fill="none" stroke="#b699de" aria-hidden="true">
     <circle r="117" opacity=".28" stroke-dasharray="1 5"/>
+    <circle r="132" pathLength="360" stroke-dasharray=".3 2.7" stroke-width="3" opacity=".52" />
     <circle r="136" opacity=".22" stroke-width=".7"/>
     <g transform="rotate(-33)">
       <ellipse rx="183" ry="53" opacity=".64" stroke-width=".8"/>
@@ -11,11 +32,21 @@ import Satellite from "./Satellite.astro";
     </g>
     <path d="M0 -142v12M0 130v12M-142 0h12M130 0h12" opacity=".6"/>
     <circle cx="-66" cy="-119" r="2.2" fill="#ccb0fa"/>
-    <path d="M-116 -98v20m-10 -10h20M96 83v14m-7 -7h14" stroke-width=".8"/>
   </svg>
-  <button aria-label="Nightfall" aria-pressed="false" title="Light up the night side of the moon" type="button" disabled>
+  <button aria-label="Nightfall / Daybreak" title="Light up the night side of the moon" aria-pressed="false" type="button" disabled>
     <img src="/moon.webp" width="600" height="600" alt="" fetchpriority="high"/>
     <canvas width="400" height="400" aria-hidden="true"></canvas>
+    <span class="switch" aria-hidden="true">
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path class="crescent" d="M9 2a8 8 0 1 0 9 9A7 7 0 0 1 9 2Z" />
+        <g class="sun">
+          <circle cx="10" cy="10" r="4" />
+          <path d="M10 0v3m0 14v3M0 10h3m14 0h3M3 3l2 2m10 10 2 2M3 17l2-2M15 5l2-2"/>
+        </g>
+      </svg>
+      <span class="crescent">Nightfall</span>
+      <span class="sun">Daybreak</span>
+    </span>
   </button>
   <svg class="near" viewBox="-200 -200 400 400" fill="none" stroke="#c7a5ed" aria-hidden="true">
     <g transform="rotate(-33)">
@@ -43,12 +74,64 @@ import Satellite from "./Satellite.astro";
     position: absolute;
     width: 57%;
     right: max(-7%, -32px);
-    overflow: clip;
+    isolation: isolate;
     top: 49%;
     transform: translateY(-50%);
     aspect-ratio: 1;
     pointer-events: none;
-    background: radial-gradient(closest-side, #45305e77, transparent 95%);
+    background: radial-gradient(closest-side, #694b9d80, transparent 95%);
+  }
+  .dust {
+    position: absolute;
+    inset: -35% -90%;
+    background: url("/stardust.webp") center / contain no-repeat;
+    z-index: -1;
+    opacity: .91;
+    transition: opacity 1.2s ease;
+  }
+  .atlas { fill: #f2e3ff; }
+  .atlas g { opacity: .47; transition: opacity .6s ease; }
+  .atlas polyline {
+    fill: none; stroke: #d9c2ff; stroke-width: .8;
+    stroke-dasharray: 1; stroke-dashoffset: 1;
+    transition: stroke-dashoffset .65s ease;
+  }
+  .sky:has([aria-pressed="true"]) .dust { opacity: 1; }
+  .sky:has([aria-pressed="true"]) .atlas g {
+    opacity: 1;
+    filter: drop-shadow(0 0 4px #bbb3ff);
+  }
+  .sky:has([aria-pressed="true"]) polyline {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1.6s .25s ease-in-out;
+  }
+  .switch {
+    position: absolute;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    top: 132%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    min-height: 44px;
+    font: 11px/1 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #cdb6e7;
+    transition: color 180ms ease;
+  }
+  .switch svg { width: 15px; transition: transform 240ms var(--ease-out); }
+  .sun, button:disabled .switch, [aria-pressed="true"] .crescent { display: none; }
+  [aria-pressed="true"] .sun { display: inline; }
+  [aria-pressed="true"] .switch { color: #ffcd8d; }
+  button:focus-visible .switch { color: white; }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover .switch { color: white; }
+    button:hover { box-shadow: -4px -3px 22px #bc9bff66; }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    button:hover .switch svg { transform: rotate(-22deg); }
   }
   .sky > svg, .trajectory, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   button {
@@ -61,10 +144,12 @@ import Satellite from "./Satellite.astro";
     border-radius: 50%;
     pointer-events: auto;
     cursor: pointer;
+    transition: box-shadow 220ms ease;
   }
   button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 6px; }
-  button:hover { box-shadow: -4px -3px 22px #bc9bff40; }
+
   button.nightfall {
+    transition: none;
     box-shadow: -2px -2px 4px rgb(206 230 255 / var(--night, 0)),
       -5px -4px 24px rgb(101 156 255 / calc(var(--night, 0) * .55));
   }
@@ -88,6 +173,10 @@ import Satellite from "./Satellite.astro";
     .trajectory, .craft { animation: none; }
   }
   @media (max-width: 600px) {
-    .sky { width: 51%; top: 44%; right: max(-6%, -20px); }
+    .sky { width: 51%; top: 39%; right: max(-6%, -20px); }
+    .switch { top: 140%; font-size: 10px; letter-spacing: 1px; gap: 5px; }
+    .switch svg { width: 12px; }
+    .atlas polyline { stroke-width: 1.6; }
+    .atlas circle { r: 3px; }
   }
 </style>

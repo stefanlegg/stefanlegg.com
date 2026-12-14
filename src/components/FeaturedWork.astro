@@ -3,10 +3,15 @@ import work from "@/data/work";
 import ContainerSizes from "./ContainerSizes.astro";
 import Satellite from "./Satellite.astro";
 
+const publishingExamples = {
+  markets: "I helped Shopify merchants choose which variants to sell in each market. Try offering different visor colors in the US and Canada.",
+  channels: "I helped merchants publish variants by sales channel. Try making the gold kit an in-store exclusive without duplicating the product.",
+  b2b: "I helped build variant publishing for B2B catalogs. Astronauts buy drink pouches. Space stations can order a refill tank, too.",
+};
 const descriptions = {
-  bundle: "I helped build the Shopify functions that split a bundle into separate cart lines. Try it with this satellite kit.",
-  price: "I shipped compare-at pricing for catalogs. Switch from retail to wholesale to see how the same kit can show a different discount.",
-  volume: "I built ordering rules for wholesale catalogs. These kits come in pairs, with a lower price per kit when you order four or more.",
+  bundle: "I helped build Shopify Functions that split a bundle into cart lines. Take this satellite apart to see what goes in the cart.",
+  price: "I shipped compare-at pricing for catalogs. Switch catalogs to see the discount change on the same satellite kit.",
+  volume: "I built ordering rules for wholesale catalogs. These kits come in pairs. Buy four or more and the price drops to $70 each.",
 };
 const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
   const item = work.find(item => item.demo === key)!;
@@ -16,6 +21,7 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
 <section aria-labelledby="selected" class="featured">
   <div class="heading">
     <h2 id="selected">Selected work</h2>
+    <div class="progress" aria-hidden="true"><span></span></div>
     <div class="pager">
       <button aria-label="Previous project" data-step="-1">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>
@@ -27,43 +33,54 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
     </div>
   </div>
   <div class="demos">
-    <div aria-live="polite">
+    <div class="stories" aria-live="polite">
       {demos.map(item => (
         <article data-demo={item.demo}>
-          <h3>{item.title}</h3>
-          <p>{item.copy}</p>
-          {item.demo === "variants" && (
-            <div class="controls" role="group" aria-label="Publishing example">
-              <button aria-pressed="true" data-scope="markets">Markets</button>
-              <button aria-pressed="false" data-scope="channels">Channels</button>
-              <button aria-pressed="false" data-scope="b2b">B2B</button>
-            </div>
-            <button class="publish" aria-controls="kit">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12Q12-3 22 12Q12 27 2 12Z" />
-                <circle cx="12" cy="12" r="3.5" />
-                <path class="slash" d="M3 3L21 21" />
-              </svg>
-              <span>Offer all visor colors</span>
-            </button>
-          )}
-          {item.demo === "bundle" && (
-            <button class="expand" aria-controls="kit" aria-expanded="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M6 12h12M12 6v12"/></svg>
-              <span>Expand bundle</span>
-            </button>
-          )}
-          {item.demo === "price" && (
-            <div class="controls" role="group" aria-label="Catalog">
-              <button aria-pressed="true" data-catalog="retail">Retail</button>
-              <button aria-pressed="false" data-catalog="wholesale">Wholesale</button>
-            </div>
-          )}
-          {item.demo === "volume" && (
-            <div class="controls" role="group" aria-label="Number of satellite kits">
-              {[2, 4, 6].map(q => <button aria-pressed={q === 2 ? "true" : "false"} data-quantity={q}>{q} kits</button>)}
-            </div>
-          )}
+          <div class="story">
+            <h3>{item.title}</h3>
+            <p class:list={{ fallback: item.demo === "variants" }}>{item.copy}</p>
+            {item.demo === "variants" && (
+              <div class="examples">
+                {Object.entries(publishingExamples).map(([scope, copy]) => (
+                  <p data-example={scope}>{copy}</p>
+                ))}
+              </div>
+            )}
+          </div>
+          <div class="actions">
+            {item.demo === "variants" && (
+              <div class="controls" role="group" aria-label="Publishing example">
+                <button aria-pressed="true" data-scope="markets">Markets</button>
+                <button aria-pressed="false" data-scope="channels">Channels</button>
+                <button aria-pressed="false" data-scope="b2b">B2B</button>
+              </div>
+              <button class="publish" aria-controls="kit">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12Q12-3 22 12Q12 27 2 12Z" />
+                  <circle cx="12" cy="12" r="3.5" />
+                  <path class="slash" d="M3 3L21 21" />
+                </svg>
+                <span>Offer all visor colors</span>
+              </button>
+            )}
+            {item.demo === "bundle" && (
+              <button class="expand" aria-controls="kit" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M6 12h12M12 6v12"/></svg>
+                <span>Expand bundle</span>
+              </button>
+            )}
+            {item.demo === "price" && (
+              <div class="controls" role="group" aria-label="Catalog">
+                <button aria-pressed="true" data-catalog="retail">Retail</button>
+                <button aria-pressed="false" data-catalog="wholesale">Wholesale</button>
+              </div>
+            )}
+            {item.demo === "volume" && (
+              <div class="controls" role="group" aria-label="Number of satellite kits">
+                {[2, 4, 6].map(q => <button aria-pressed={q === 2 ? "true" : "false"} data-quantity={q}>{q} kits</button>)}
+              </div>
+            )}
+          </div>
           <a href={item.link} class="fallback">Read more about {item.title} ↗</a>
         </article>
       ))}
@@ -102,19 +119,16 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
     const publish = root.querySelector<HTMLButtonElement>(".publish")!;
     const examples = {
       markets: {
-        copy: "I helped build a feature Shopify merchants had requested for years. Market catalogs let them offer gold visors only in the US and blue only in Canada.",
         active: true,
         on: ["Offer all visor colors", "US · Violet + gold", "CA · Blue + violet"],
         off: ["Split visors by market", "US · All colors", "CA · All colors"],
       },
       channels: {
-        copy: "I helped Shopify merchants choose which variants to publish to each sales channel. Try making the gold satellite kit an in-store exclusive without creating a second product.",
         active: false,
         on: ["Publish gold online", "Satellite kit", "Gold in store only"],
         off: ["Make gold in-store only", "Satellite kit", "Gold sold everywhere"],
       },
       b2b: {
-        copy: "I helped build variant publishing for B2B catalogs. Astronauts can buy 8, 12 and 24 oz drink pouches. A wholesale catalog lets space stations order a 128 oz refill tank too.",
         active: true,
         on: ["Unpublish 128 oz from B2B", "Retail · 3 sizes", "B2B · 4 sizes"],
         off: ["Publish 128 oz to B2B", "Retail · 3 sizes", "B2B · 3 sizes"],
@@ -126,6 +140,7 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
       return selected.dataset.scope as keyof typeof examples;
     }
     const expand = root.querySelector<HTMLButtonElement>(".expand")!;
+    const progress = root.querySelector<HTMLElement>(".progress")!;
     const count = root.querySelector<HTMLElement>(".count")!;
     let current = 0;
 
@@ -140,16 +155,19 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
       delete figure.dataset.audience;
       if (demo !== "variants") {
         delete figure.dataset.variants;
+        figure.removeAttribute("data-animate-variants");
         figure.removeAttribute("data-exclusive");
       }
       if (demo === "variants") {
         const scope = publishingScope();
         const example = examples[scope];
         const [action, summary, result] = example.active ? example.on : example.off;
+        figure.toggleAttribute("data-animate-variants", figure.dataset.variants === scope);
         figure.dataset.variants = scope;
         figure.toggleAttribute("data-exclusive", example.active);
-        const copy = active.querySelector("p")!;
-        if (copy.textContent !== example.copy) copy.textContent = example.copy;
+        for (const copy of active.querySelectorAll<HTMLElement>("[data-example]")) {
+          copy.setAttribute("aria-hidden", String(copy.dataset.example !== scope));
+        }
         publish.classList.toggle("show", scope === "b2b" ? !example.active : example.active);
         publish.querySelector("span")!.textContent = action;
         detail.textContent = summary;
@@ -178,6 +196,7 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
       current = (index + articles.length) % articles.length;
       articles.forEach((article, i) => { article.hidden = i !== current; });
       sources.forEach((source, i) => { source.hidden = i !== current; });
+      progress.style.setProperty("--progress", String((current + 1) / articles.length));
       count.textContent = [current + 1, articles.length].map(n => String(n).padStart(2, "0")).join(" / ");
       render();
     }
@@ -198,6 +217,7 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
       const options = group.querySelectorAll("button");
       options.forEach(option => {
         option.onclick = () => {
+          if (option.getAttribute("aria-pressed") === "true") return;
           options.forEach(item => item.setAttribute("aria-pressed", String(item === option)));
           render();
         };
@@ -214,37 +234,86 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
     display: flex;
     align-items: center;
   }
-  .heading { gap: 16px; margin-bottom: 22px; }
+  .heading { gap: 16px; margin-bottom: 20px; }
   h2, .pager, button, .source, figcaption {
     font: 400 12px/1.6 var(--font-mono);
     text-transform: uppercase;
     letter-spacing: 1.4px;
     color: var(--text-label);
   }
-  h2 { display: flex; flex: 1; gap: 14px; align-items: center; font-size: 14px; letter-spacing: 3px; }
-  h2::after { content: ""; flex: 1; height: 1px; background: var(--text-faint); }
+  h2 { font-size: 14px; letter-spacing: 3px; white-space: nowrap; }
+  .progress { pointer-events: none; flex: 1; height: 1px; background: var(--text-faint); }
+  .ready .progress span, .ready .progress span::before {
+    display: block; height: 1px; transition: transform 280ms var(--ease-out);
+  }
+  .ready .progress span {
+    position: relative; transform: translateX(calc((var(--progress) - 1) * 100%));
+  }
+  .ready .progress span::before {
+    content: "";
+    background: linear-gradient(90deg, #a080c466, #cca7ff);
+    transform: scaleX(var(--progress));
+    transform-origin: right;
+  }
+  .ready .progress span::after {
+    content: ""; position: absolute; right: 0; top: -2px;
+    width: 5px; height: 5px; border-radius: 50%; background: white;
+    box-shadow: 0 0 7px 2px #bea1ffb3;
+  }
   .pager { margin-right: -10px; }
   .count { font-variant-numeric: tabular-nums; letter-spacing: 1px; }
   button { justify-content: center; min-height: 44px; min-width: 44px; color: var(--accent-bright); transition: color 160ms; }
   button svg { width: 20px; stroke: currentColor; stroke-width: 1.4; fill: none; }
   button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
-  button:hover, a:hover { color: var(--text); }
+  .pager svg { transition: transform 180ms var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover, a:hover { color: white; }
+    .actions button:hover { color: white; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button:active svg { transform: scale(.92); }
+    @media (hover: hover) and (pointer: fine) {
+      [data-step="-1"]:hover svg { transform: translateX(-3px); }
+      [data-step="1"]:hover svg { transform: translateX(3px); }
+    }
+  }
   .demos { display: grid; grid-template-columns: 49% 48%; gap: 3%; align-items: center; }
+  .ready .demos { min-height: 300px; }
   h3 { color: var(--text); font-size: clamp(32px, 5.4vw, 46px); line-height: 1.1; font-weight: 450; text-wrap: balance; }
   p { color: var(--text-body); font-size: 21px; font-weight: 350; line-height: 1.5; margin: 14px 0; text-wrap: pretty; }
-  .publish, .expand { gap: 12px; color: #d8b9f9; }
+  /* Let the longest example set the height so the controls stay under the pointer. */
+  .examples { display: grid; }
+  .examples p { grid-area: 1 / 1; }
+  .examples [aria-hidden="true"] { visibility: hidden; }
+  .publish, .expand { gap: 10px; color: #ecd2a8; letter-spacing: 1px; }
   [data-variants="b2b"] .satellites { display: none; }
   .publish { margin-top: 10px; }
-  .publish svg { width: 24px; color: #efc57e; }
+  .publish svg, .expand svg { width: 22px; color: #efc57e; }
   .slash { transition: stroke-dashoffset 300ms; stroke-dasharray: 26; }
   .show .slash { stroke-dashoffset: 26; }
   .expand svg { width: 25px; stroke-width: 1; transition: transform 360ms var(--ease-out); }
   .expand[aria-expanded="true"] svg { transform: rotate(135deg); }
-  .controls { gap: 18px; }
-  .controls button { border-bottom: 1px solid transparent; color: var(--text-label); }
-  .controls button[aria-pressed="true"] { border-color: currentColor; color: #d8b9f9; }
-  .controls button:hover { color: var(--text); }
-  figure { background: radial-gradient(ellipse, #49306630, transparent 68%); }
+  .controls {
+    width: min(100%, 310px);
+    position: relative;
+    border-bottom: 1px solid var(--text-faint);
+  }
+  .controls button { flex: 1; color: var(--text-label); letter-spacing: 1px; }
+  .controls button[aria-pressed="true"] { color: #e5ccff; }
+  .controls::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto -1px 0;
+    width: calc(100% / 3);
+    background: linear-gradient(0deg, #b281ff21, transparent);
+    border-bottom: 1px solid #d8b9f9;
+    pointer-events: none;
+    transition: transform 220ms var(--ease-out);
+  }
+  [data-demo="price"] .controls::before { width: 50%; }
+  .controls:has(:nth-child(2)[aria-pressed="true"])::before { transform: translateX(100%); }
+  .controls:has(:nth-child(3)[aria-pressed="true"])::before { transform: translateX(200%); }
+  figure { background: radial-gradient(ellipse, #53357950, transparent 72%); }
   figcaption, .source { justify-content: space-between; border-top: 1px solid #ccc7ff30; }
   figcaption { padding-top: 12px; color: #c6bfda; letter-spacing: 0; text-transform: none; gap: 6px; }
   .value { color: #cfafea; white-space: pre; }
@@ -253,23 +322,27 @@ const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
   .source a { padding-block: 10px; }
   .source[data-source="variants"] { flex-wrap: wrap; gap: 0 18px; }
   .source[data-source="variants"] span { margin-right: auto; }
-  .ready article:not([hidden]) { animation: reveal 220ms var(--ease-out); }
+  .ready article:not([hidden]) .story { animation: reveal 220ms var(--ease-out); }
   @keyframes reveal { from { opacity: .25; } }
-  .ready .fallback, .featured:not(.ready) :is(.controls, .publish, .expand, .pager, figure) { display: none; }
+  .ready .fallback, .featured:not(.ready) :is(.actions, .examples, .pager, figure) { display: none; }
   .featured:not(.ready) .demos { display: block; }
-  .fallback { color: var(--accent-bright); display: block; margin-bottom: 28px; }
+  a.fallback { color: var(--accent-bright); display: block; margin-bottom: 28px; }
   @media (max-width: 700px) {
-    .heading { gap: 6px; }
+    .heading { gap: 8px; margin-bottom: 14px; }
     h2 { font-size: 12px; letter-spacing: 2px; gap: 8px; }
     .pager, figcaption { font-size: 11px; letter-spacing: 0; }
-    .demos { display: block; }
-    p { font-size: 20px; }
-    figure { max-width: 350px; margin: 8px auto 0; }
+    .ready .demos { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .ready .stories, .ready article:not([hidden]) { display: contents; }
+    figure { grid-row: 2; width: min(100%, 350px); margin: 0 auto 14px; }
+    p { font-size: 20px; line-height: 1.45; margin: 10px 0 0; }
+    .actions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .publish { margin-top: 6px; }
     .source { letter-spacing: 0; font-size: 10px; gap: 10px; flex-wrap: wrap; }
     .source[data-source="variants"] span { flex-basis: 100%; }
   }
   @media (max-width: 375px) {
     figcaption { font-size: 10px; }
+    .actions button { font-size: 11px; }
     h2 { letter-spacing: 1px; }
   }
 </style>

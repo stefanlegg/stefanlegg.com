@@ -5,16 +5,25 @@ import presentation from "@/data/presentation";
 <div class="connect-list">
   {presentation.socials.map((social) => (
     <a href={social.link} target="_blank" rel="noopener noreferrer" class="connect-link">
-      {social.label} / @stefanlegg
+      {social.label} <span>@stefanlegg</span> <span aria-hidden="true">↗</span>
     </a>
   ))}
 </div>
 
 <style>
-  .connect-list { display: flex; flex-direction: column; gap: 14px; }
+  .connect-list { display: flex; flex-wrap: wrap; gap: 4px 40px; }
   .connect-link {
-    font-family: var(--font-mono); font-size: 18px; font-weight: 400;
-    color: var(--text-body); text-decoration: none; transition: color 0.3s;
+    display: inline-flex; align-items: center; gap: 10px; min-height: 44px;
+    font: 15px var(--font-mono);
+    color: var(--text); text-decoration: none;
+    transition: color 160ms ease;
   }
-  .connect-link:hover { color: var(--accent-bright); text-shadow: 0 0 8px var(--accent-glow); }
+  .connect-link span { color: var(--text-label); }
+  .connect-link [aria-hidden] { color: var(--accent-bright); transition: transform 160ms var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    .connect-link:hover { color: var(--accent-bright); }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .connect-link:hover [aria-hidden] { transform: translate(2px, -2px); }
+  }
 </style>

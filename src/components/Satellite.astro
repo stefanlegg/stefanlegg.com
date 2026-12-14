@@ -109,7 +109,7 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
           </g>
         </g>
         <g class="tag" transform="translate(100 33) rotate(-12)">
-          <path d="M-27-11Q-52-49-5-37" stroke-width="1" />
+          <path d="M-27-11Q-45-32-24-38" stroke-width="1" />
           <path d="M-40 0L-24-18H39V18H-24Z" fill="#1b1429" />
           <circle cx="-27" r="3" />
           <text x="5" y="6" fill="#e1ccff" stroke="none" text-anchor="middle">
@@ -140,6 +140,15 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   }
   .tag {
     font: 16px var(--font-mono);
+    transform-origin: 69px 1px;
+    transition: rotate 420ms cubic-bezier(.28, 1.7, .42, 1);
+  }
+  :global([data-audience="wholesale"]) .tag {
+    rotate: 12deg;
+    stroke: #ffd698;
+  }
+  :global([data-audience="wholesale"]) .tag text {
+    fill: #ffd698;
   }
   :global([data-variants]) .variants,
   :global([data-audience]) .tag,
@@ -156,7 +165,6 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   :global([data-variants]) svg { overflow: hidden; }
   .variants {
     stroke-width: 2.4;
-    animation: arrive 500ms var(--ease-out);
   }
   .variants text {
     font: 13px var(--font-mono);
@@ -186,7 +194,9 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   }
   :global([data-variants="markets"]) .channel,
   :global([data-variants="channels"]) .market { display: none; }
-  .variants > g > g { transition: transform 620ms cubic-bezier(.3, .08, .18, 1); }
+  :global([data-animate-variants]) .variants > g > g {
+    transition: transform 520ms cubic-bezier(.3, .08, .18, 1);
+  }
   .variants .gold { transform-origin: 115px 0; }
   .variants .ice { transform-origin: -115px 0; }
 
@@ -204,13 +214,11 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   }
   .variants .gold { transform: var(--gold-flight, none); }
   .variants :is(.ice, .violet) { transform: var(--pair-shift, none); }
-  @keyframes arrive {
-    from { opacity: 0; transform: translate(-12px, 4px); }
-  }
 
   /* Only move the parent groups. Each pair keeps its spacing throughout the flight. */
   :global([data-kits]) svg { overflow: hidden; }
   .fleet {
+    stroke-width: 2.2;
     --shift: 0px;
   }
   :global([data-kits="6"]) .fleet {
