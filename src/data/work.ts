@@ -1,8 +1,9 @@
 export type WorkItem = {
-	demo?: "bundle" | "price" | "volume";
+	demo?: "variants" | "bundle" | "price" | "volume";
 	title: string;
 	description: string;
 	link: string;
+	helpLink?: string;
 	details: string[];
 	company: string;
 };
@@ -22,6 +23,16 @@ const work: WorkItem[] = [
 			"What would a buyer in Canada actually pay? I helped extend “View as” in the Markets graph with a simulated checkout. Merchants will be able to add products and enter a shipping address to check availability, prices, discounts, shipping options, and the final total right in Shopify admin.",
 		link: "https://www.shopify.com/editions/fall2026#cart-preview-in-markets-graph",
 		details: ["Announced", "Fall ’26 Editions"],
+		company: "Shopify",
+	},
+	{
+		title: "Variant Publishing",
+		demo: "variants",
+		description:
+			"I helped build a feature Shopify merchants had requested for years. They can now publish individual variants to sales channels and to catalogs assigned to markets or B2B buyers.",
+		link: "https://www.shopify.com/editions/spring2026#variant-level-publishing-for-products",
+		helpLink: "https://help.shopify.com/en/manual/products/variants/publish-variants",
+		details: ["Spring ’26 Editions"],
 		company: "Shopify",
 	},
 	{

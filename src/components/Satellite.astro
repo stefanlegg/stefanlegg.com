@@ -1,4 +1,6 @@
 ---
+import Helmet from "./Helmet.astro";
+
 interface Props {
   diagram?: boolean;
 }
@@ -15,12 +17,13 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   aria-hidden="true"
 >
   <defs>
+    {diagram && <Helmet />}
     <g id={panel}
       ><path d="M-44 0H44" stroke-width="6"></path><path d="M-44 0H44" stroke="#493764" stroke-width="3"
       ></path>
-      <rect x="-38" y="-30" width="76" height="60" fill="#211933"></rect><path
+      <rect x="-38" y="-30" width="76" height="60" fill="var(--panel, #211933)"></rect><path
         d="M-35-27H35V27H-35Z M-17-27V27M0-27V27M17-27V27M-35-14H35M-35 0H35M-35 14H35"
-        stroke="#a18ac6"
+        stroke="var(--grid, #a18ac6)"
         stroke-width=".8"></path>
       <path d="M-38 30l3 4h76V-26l-3-4M38 30l3 4" stroke-width=".8"></path></g
     >
@@ -53,9 +56,9 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
       <g class="part array-l"
         ><use href={`#${panel}`} transform="translate(-86 29) skewY(-19) skewX(16)"></use></g
       >
-      <path d="M-39-19L6-35L39-15L-6 2Z" fill="#594374"></path><path
+      <path d="M-39-19L6-35L39-15L-6 2Z" fill="var(--top, #594374)"></path><path
         d="M-39-19L-6 2V52L-39 31Z"
-        fill="#312441"></path><path d="M-6 2L39-15V35L-6 52Z" fill="#171526"></path>
+        fill="var(--side, #312441)"></path><path d="M-6 2L39-15V35L-6 52Z" fill="var(--face, #171526)"></path>
       <path d="M-34-10L-12 4V42L-34 28Z M0 7L32-5V30L0 42Z M-26-17L6-28L26-16L-5-5Z" stroke-width=".8"></path>
       <path d="M6 14l18-7M6 19l18-7M6 24l10-4M-28 4v16m5-13v16m5-13v16"></path>
       <circle cx="25" cy="24" r="2" fill="white" style="filter:drop-shadow(0 0 4px white)"></circle>
@@ -74,6 +77,23 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   {
     diagram && (
       <>
+        <g class="variants">
+          {[["United States", "Online store"], ["Canada", "In store"]].map(([market, channel], index) => (
+            <g class={index === 0 ? "first-row" : "second-row"} transform={`translate(0 ${index === 0 ? -57 : 46})`}>
+              <text x="-168" y="-43" class="market">{market}</text>
+              <text x="-168" y="-43" class="channel">{channel}</text>
+              <path d="M-47-47H168" opacity=".28" />
+              {["ice", "violet", "gold"].map((color, i) => (
+                <g class={color}>
+                  <g transform={`translate(${(i - 1) * 115} 0)`}>
+                    <use class="market" href="#flight-helmet" />
+                    <use class="channel" href="#kit-craft" transform="scale(.36)" />
+                  </g>
+                </g>
+              ))}
+            </g>
+          ))}
+        </g>
         <g class="fleet">
           <g class="first-pair">
             <use href="#kit-craft" transform="translate(-57.5 0) scale(.36)" />
@@ -112,6 +132,7 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
     display: block;
     overflow: visible;
   }
+  .variants,
   .tag,
   .fleet,
   .wholesale {
@@ -120,14 +141,71 @@ const panel = diagram ? "kit-panel" : "orbital-panel";
   .tag {
     font: 16px var(--font-mono);
   }
+  :global([data-variants]) .variants,
   :global([data-audience]) .tag,
   :global([data-audience="wholesale"]) .wholesale,
   :global([data-kits]) .fleet {
     display: inline;
   }
   :global([data-audience="wholesale"]) .retail,
+  :global([data-variants]) .single,
   :global([data-kits]) .single {
     display: none;
+  }
+
+  :global([data-variants]) svg { overflow: hidden; }
+  .variants {
+    stroke-width: 2.4;
+    animation: arrive 500ms var(--ease-out);
+  }
+  .variants text {
+    font: 13px var(--font-mono);
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    fill: #c6bfda;
+    stroke: none;
+  }
+  .violet { color: #c28aff; }
+  .ice {
+    color: #55c8ff;
+    stroke: #a4dfff;
+    --grid: #7abbe3;
+    --panel: #112d47;
+    --top: #5e9dbd;
+    --side: #255474;
+    --face: #102638;
+  }
+  .gold {
+    color: #ffb740;
+    stroke: #ffda8e;
+    --grid: #e8b765;
+    --panel: #4f3418;
+    --top: #c38a3e;
+    --side: #80501e;
+    --face: #362717;
+  }
+  :global([data-variants="markets"]) .channel,
+  :global([data-variants="channels"]) .market { display: none; }
+  .variants > g > g { transition: transform 620ms cubic-bezier(.3, .08, .18, 1); }
+  .variants .gold { transform-origin: 115px 0; }
+  .variants .ice { transform-origin: -115px 0; }
+
+  /* The US catalog keeps gold, the Canadian catalog keeps blue. Both keep violet. */
+  :global([data-variants="markets"][data-exclusive]) .first-row .ice {
+    transform: translate(-148px, -50px) rotate(12deg);
+  }
+  :global([data-variants="markets"][data-exclusive]) .first-row :is(.violet, .gold) {
+    transform: translateX(-57.5px);
+  }
+  :global([data-variants="markets"][data-exclusive]) .second-row,
+  :global([data-variants="channels"][data-exclusive]) .first-row {
+    --gold-flight: translate(148px, -50px) rotate(-12deg);
+    --pair-shift: translateX(57.5px);
+  }
+  .variants .gold { transform: var(--gold-flight, none); }
+  .variants :is(.ice, .violet) { transform: var(--pair-shift, none); }
+  @keyframes arrive {
+    from { opacity: 0; transform: translate(-12px, 4px); }
   }
 
   /* Only move the parent groups. Each pair keeps its spacing throughout the flight. */

@@ -1,0 +1,27 @@
+<!-- Reused by each catalog row. The visor inherits the variant's color. -->
+<linearGradient id="visor-glass" x2="0" y2="1">
+  <stop stop-color="#fff" stop-opacity=".26" />
+  <stop offset=".43" stop-color="#080616" stop-opacity=".52" />
+  <stop offset="1" stop-color="#080616" stop-opacity=".94" />
+</linearGradient>
+<g id="flight-helmet" stroke="#d3c8ef" stroke-width="1.2" fill="#29223e">
+  <path d="M-18 17H18L21 25Q0 33-21 25Z" />
+  <path d="M-19 22Q0 29 19 22" fill="none" />
+  <path d="M-25 1Q-26-28 0-28Q26-28 25 1Q25 23 0 23Q-25 23-25 1Z" fill="#63567e" />
+  <path d="M-21-13Q-16-27 0-27T21-13Q0-24-21-13Z" fill="#b8acd3" stroke="none" />
+  <path d="M-6-27V-23H6V-27M-14 16L-10 21M14 16L10 21" fill="none" />
+  {[-1, 1].map(side => (
+    <g transform={`scale(${side} 1)`}>
+      <rect x="23" y="-8" width="6" height="17" rx="2" />
+      <path d="M26-4V5M20 11L16 16" />
+      <circle cx="17" cy="-17" r="1" fill="#fff" stroke="none" />
+    </g>
+  ))}
+  <path d="M-21-3Q-21-19 0-19T21-3Q21 15 0 15T-21-3Z" fill="currentColor" stroke="#181424" stroke-width="5" />
+  <path d="M-21-3Q-21-19 0-19T21-3Q21 15 0 15T-21-3Z" fill="url(#visor-glass)" stroke="currentColor" />
+  <path d="M-18 7Q-3-3 19 4Q16 15 0 15Q-13 15-18 7Z" fill="currentColor" stroke="none" opacity=".65" />
+  <path d="M-18 7Q-3-3 19 4" fill="none" stroke="currentColor" />
+  <path d="M-16-6Q-14-13-6-14" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" />
+  <path d="M10-13L11-10L14-9L11-8L10-5L9-8L6-9L9-10Z" fill="white" stroke="none" />
+  <path d="M-5 19H5" stroke-width="2" />
+</g>

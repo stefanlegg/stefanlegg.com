@@ -1,5 +1,6 @@
 ---
 import work from "@/data/work";
+import ContainerSizes from "./ContainerSizes.astro";
 import Satellite from "./Satellite.astro";
 
 const descriptions = {
@@ -7,10 +8,10 @@ const descriptions = {
   price: "I shipped compare-at pricing for catalogs. Switch from retail to wholesale to see how the same kit can show a different discount.",
   volume: "I built ordering rules for wholesale catalogs. These kits come in pairs, with a lower price per kit when you order four or more.",
 };
-const demos = (["bundle", "price", "volume"] as const).map(key => ({
-  ...work.find(item => item.demo === key)!,
-  copy: descriptions[key],
-}));
+const demos = (["variants", "bundle", "price", "volume"] as const).map(key => {
+  const item = work.find(item => item.demo === key)!;
+  return { ...item, copy: key === "variants" ? item.description : descriptions[key] };
+});
 ---
 <section aria-labelledby="selected" class="featured">
   <div class="heading">
@@ -19,7 +20,7 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
       <button aria-label="Previous project" data-step="-1">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>
       </button>
-      <span class="count">01 / 03</span>
+      <span class="count">01 / {String(demos.length).padStart(2, "0")}</span>
       <button aria-label="Next project" data-step="1">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
       </button>
@@ -31,6 +32,21 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
         <article data-demo={item.demo}>
           <h3>{item.title}</h3>
           <p>{item.copy}</p>
+          {item.demo === "variants" && (
+            <div class="controls" role="group" aria-label="Publishing example">
+              <button aria-pressed="true" data-scope="markets">Markets</button>
+              <button aria-pressed="false" data-scope="channels">Channels</button>
+              <button aria-pressed="false" data-scope="b2b">B2B</button>
+            </div>
+            <button class="publish" aria-controls="kit">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12Q12-3 22 12Q12 27 2 12Z" />
+                <circle cx="12" cy="12" r="3.5" />
+                <path class="slash" d="M3 3L21 21" />
+              </svg>
+              <span>Offer all visor colors</span>
+            </button>
+          )}
           {item.demo === "bundle" && (
             <button class="expand" aria-controls="kit" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M6 12h12M12 6v12"/></svg>
@@ -53,16 +69,20 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
       ))}
     </div>
     <figure id="kit">
-      <Satellite diagram />
+      <div class="satellites"><Satellite diagram /></div>
+      <ContainerSizes />
       <figcaption aria-live="polite" aria-atomic="true">
-        <span class="detail">1 × Satellite kit</span>
-        <span class="value">1 cart line</span>
+        <span class="detail">US · Violet + gold</span>
+        <span class="value">CA · Blue + violet</span>
       </figcaption>
     </figure>
   </div>
   {demos.map(item => (
     <div class="source" data-source={item.demo} hidden>
       <span>{item.details.join(" · ")}</span>
+      {item.helpLink && (
+        <a href={item.helpLink} target="_blank" rel="noopener noreferrer">Help Center ↗</a>
+      )}
       <a href={item.link} target="_blank" rel="noopener noreferrer">
         {item.link.includes("shopify.dev") ? "Shopify Docs" : "Shopify Editions"} ↗
       </a>
@@ -79,6 +99,32 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
     const figure = root.querySelector<HTMLElement>("figure")!;
     const detail = root.querySelector<HTMLElement>(".detail")!;
     const value = root.querySelector<HTMLElement>(".value")!;
+    const publish = root.querySelector<HTMLButtonElement>(".publish")!;
+    const examples = {
+      markets: {
+        copy: "I helped build a feature Shopify merchants had requested for years. Market catalogs let them offer gold visors only in the US and blue only in Canada.",
+        active: true,
+        on: ["Offer all visor colors", "US · Violet + gold", "CA · Blue + violet"],
+        off: ["Split visors by market", "US · All colors", "CA · All colors"],
+      },
+      channels: {
+        copy: "I helped Shopify merchants choose which variants to publish to each sales channel. Try making the gold satellite kit an in-store exclusive without creating a second product.",
+        active: false,
+        on: ["Publish gold online", "Satellite kit", "Gold in store only"],
+        off: ["Make gold in-store only", "Satellite kit", "Gold sold everywhere"],
+      },
+      b2b: {
+        copy: "I helped build variant publishing for B2B catalogs. Astronauts can buy 8, 12 and 24 oz drink pouches. A wholesale catalog lets space stations order a 128 oz refill tank too.",
+        active: true,
+        on: ["Unpublish 128 oz from B2B", "Retail · 3 sizes", "B2B · 4 sizes"],
+        off: ["Publish 128 oz to B2B", "Retail · 3 sizes", "B2B · 3 sizes"],
+      },
+    };
+    const variantDemo = root.querySelector<HTMLElement>('[data-demo="variants"]')!;
+    function publishingScope() {
+      const selected = variantDemo.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!;
+      return selected.dataset.scope as keyof typeof examples;
+    }
     const expand = root.querySelector<HTMLButtonElement>(".expand")!;
     const count = root.querySelector<HTMLElement>(".count")!;
     let current = 0;
@@ -92,7 +138,23 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
       figure.toggleAttribute("data-animate-fleet", demo === "volume" && figure.hasAttribute("data-kits"));
       delete figure.dataset.kits;
       delete figure.dataset.audience;
-      if (demo === "bundle") {
+      if (demo !== "variants") {
+        delete figure.dataset.variants;
+        figure.removeAttribute("data-exclusive");
+      }
+      if (demo === "variants") {
+        const scope = publishingScope();
+        const example = examples[scope];
+        const [action, summary, result] = example.active ? example.on : example.off;
+        figure.dataset.variants = scope;
+        figure.toggleAttribute("data-exclusive", example.active);
+        const copy = active.querySelector("p")!;
+        if (copy.textContent !== example.copy) copy.textContent = example.copy;
+        publish.classList.toggle("show", scope === "b2b" ? !example.active : example.active);
+        publish.querySelector("span")!.textContent = action;
+        detail.textContent = summary;
+        value.textContent = result;
+      } else if (demo === "bundle") {
         expand.querySelector("span")!.textContent = expanded ? "Reassemble kit" : "Expand bundle";
         detail.textContent = expanded ? "1 body · 2 arrays · 1 dish" : "1 × Satellite kit";
         value.textContent = expanded ? "3 cart lines" : "1 cart line";
@@ -123,6 +185,11 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
     root.querySelectorAll<HTMLButtonElement>("[data-step]").forEach(button => {
       button.onclick = () => select(current + Number(button.dataset.step));
     });
+    publish.onclick = () => {
+      const example = examples[publishingScope()];
+      example.active = !example.active;
+      render();
+    };
     expand.onclick = () => {
       expand.setAttribute("aria-expanded", String(expand.getAttribute("aria-expanded") !== "true"));
       render();
@@ -165,7 +232,12 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
   .demos { display: grid; grid-template-columns: 49% 48%; gap: 3%; align-items: center; }
   h3 { color: var(--text); font-size: clamp(32px, 5.4vw, 46px); line-height: 1.1; font-weight: 450; text-wrap: balance; }
   p { color: var(--text-body); font-size: 21px; font-weight: 350; line-height: 1.5; margin: 14px 0; text-wrap: pretty; }
-  .expand { gap: 12px; color: #d8b9f9; }
+  .publish, .expand { gap: 12px; color: #d8b9f9; }
+  [data-variants="b2b"] .satellites { display: none; }
+  .publish { margin-top: 10px; }
+  .publish svg { width: 24px; color: #efc57e; }
+  .slash { transition: stroke-dashoffset 300ms; stroke-dasharray: 26; }
+  .show .slash { stroke-dashoffset: 26; }
   .expand svg { width: 25px; stroke-width: 1; transition: transform 360ms var(--ease-out); }
   .expand[aria-expanded="true"] svg { transform: rotate(135deg); }
   .controls { gap: 18px; }
@@ -179,9 +251,11 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
   .value :global(s) { color: var(--text-muted); }
   .source { margin-top: 30px; padding-top: 15px; font-size: 11px; letter-spacing: 1px; }
   .source a { padding-block: 10px; }
+  .source[data-source="variants"] { flex-wrap: wrap; gap: 0 18px; }
+  .source[data-source="variants"] span { margin-right: auto; }
   .ready article:not([hidden]) { animation: reveal 220ms var(--ease-out); }
   @keyframes reveal { from { opacity: .25; } }
-  .ready .fallback, .featured:not(.ready) :is(.controls, .expand, .pager, figure) { display: none; }
+  .ready .fallback, .featured:not(.ready) :is(.controls, .publish, .expand, .pager, figure) { display: none; }
   .featured:not(.ready) .demos { display: block; }
   .fallback { color: var(--accent-bright); display: block; margin-bottom: 28px; }
   @media (max-width: 700px) {
@@ -192,6 +266,7 @@ const demos = (["bundle", "price", "volume"] as const).map(key => ({
     p { font-size: 20px; }
     figure { max-width: 350px; margin: 8px auto 0; }
     .source { letter-spacing: 0; font-size: 10px; gap: 10px; flex-wrap: wrap; }
+    .source[data-source="variants"] span { flex-basis: 100%; }
   }
   @media (max-width: 375px) {
     figcaption { font-size: 10px; }
