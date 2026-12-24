@@ -1,36 +1,90 @@
 ---
+import Satellite from "./Satellite.astro";
 import removeTrailingSlash from "@/utils/removeTrailingSlash";
 
 const pathname = removeTrailingSlash(Astro.url.pathname);
+const links = [
+  { href: "/", label: "Home" },
+  { href: "/posts", label: "Posts" },
+  { href: "/bookmarks", label: "Bookmarks" },
+];
 ---
 
 <nav class="nav">
-  <div class="nav-links">
-    <a href="/" aria-current={pathname === "/" ? "page" : undefined} class:list={["nav-link", { active: pathname === "/" }]}>Home</a>
-    <a href="/posts" aria-current={pathname.startsWith("/posts") ? "page" : undefined} class:list={["nav-link", { active: pathname.startsWith("/posts") }]}>Posts</a>
-    <a href="/bookmarks" aria-current={pathname.startsWith("/bookmarks") ? "page" : undefined} class:list={["nav-link", { active: pathname.startsWith("/bookmarks") }]}>Bookmarks</a>
-  </div>
+  {links.map(({ href, label }) => {
+    const active = pathname === href || pathname.startsWith(`${href}/`);
+    return (
+      <a href={href} aria-current={active ? "page" : undefined} class="nav-link">
+        {label}
+        {active && href !== "/" && (
+          <span class="orbit" aria-hidden="true">
+            <span class="visitor" transition:name="traveller"><Satellite /></span>
+          </span>
+        )}
+      </a>
+    );
+  })}
 </nav>
+
+<script>
+  // Opening an article keeps the same orbit. Resume at the departure point.
+  document.addEventListener("astro:before-swap", ({ newDocument }) => {
+    const current = document.querySelector<HTMLElement>(".nav-link .visitor");
+    const next = newDocument.querySelector<HTMLElement>(".nav-link .visitor");
+    if (!current || !next || current.closest("a")?.pathname !== next.closest("a")?.pathname) return;
+    const phase = Number.parseFloat(getComputedStyle(current).offsetDistance);
+    if (Number.isFinite(phase)) next.style.setProperty("--phase", `${phase % 100}%`);
+  });
+</script>
 
 <style>
   .nav {
-    display: flex; justify-content: center; align-items: center;
-    padding: 64px 0 20px;
+    display: flex;
+    justify-content: center;
+    gap: 36px;
+    padding: 32px 0 12px;
   }
-  .nav-links { display: flex; gap: 24px; }
   .nav-link {
-    display: inline-flex; align-items: center;
-    min-height: 44px; padding: 8px 6px;
-    border-bottom: 2px solid transparent;
-    font-family: var(--font-mono); font-size: 14px; font-weight: 400;
-    letter-spacing: 2px; text-transform: uppercase;
-    color: var(--text-label); text-decoration: none; transition: color 0.3s;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 6px;
+    font: 400 14px/1.8 var(--font-mono);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-label);
+    text-decoration: none;
+    transition: color 180ms ease;
   }
-  .nav-link:hover { color: var(--text); }
-  .nav-link.active { color: var(--text); border-bottom-color: var(--accent); }
+  .nav-link:hover, .nav-link[aria-current] { color: var(--text); }
+  .nav-link[href="/"][aria-current] { box-shadow: inset 0 -2px var(--accent); }
+
+  /* Follow the word closely, rounding the ends without crossing the letters. */
+  .orbit {
+    position: absolute;
+    inset: 0 -13px;
+    pointer-events: none;
+  }
+  .visitor {
+    position: absolute;
+    width: 23px;
+    filter: brightness(1.9);
+    offset-path: inset(0 round 18px);
+    offset-rotate: 0deg;
+    offset-distance: var(--phase, 20%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .visitor { animation: orbit 16s linear infinite; }
+    :global(html:active-view-transition) .visitor { animation-play-state: paused; }
+  }
+  @keyframes orbit { to { offset-distance: calc(var(--phase, 20%) + 100%); } }
 
   @media (max-width: 600px) {
-    .nav { padding-top: 48px; }
-    .nav-links { gap: 8px; }
+    .nav { padding-top: 22px; gap: 32px; }
+    .visitor { width: 21px; }
+  }
+  @media (max-width: 370px) {
+    .nav-link { font-size: 12px; letter-spacing: 1px; }
   }
 </style>

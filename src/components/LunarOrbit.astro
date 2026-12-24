@@ -1,0 +1,123 @@
+---
+import Satellite from "./Satellite.astro";
+
+const stars = [
+  [-170, -91], [-160, -129], [-129, -117], [-117, -153], [-82, -149],
+  [76, 136], [106, 123], [128, 99], [139, 73], [177, 65], [167, 99],
+];
+---
+<div class="sky">
+  <div class="dust" aria-hidden="true"></div>
+  <svg class="atlas" viewBox="-200 -200 400 400" aria-hidden="true">
+    {stars.map(([x, y], i) => (
+      <circle cx={x} cy={y} r={i % 3 ? 1.35 : 2} opacity=".47" />
+    ))}
+    {[[57, -127], [-108, 133], [151, -22], [-159, 16]].map(([x, y], i) => (
+      <path transform={`translate(${x} ${y}) scale(${i % 2 ? .6 : 1})`} d="M0-8Q.7-.6 6 0Q.7.6 0 8Q-.7.6-6 0Q-.7-.6 0-8" />
+    ))}
+  </svg>
+  <svg viewBox="-200 -200 400 400" fill="none" stroke="#b699de" aria-hidden="true">
+    <circle r="117" opacity=".28" stroke-dasharray="1 5"/>
+    <circle r="132" pathLength="360" stroke-dasharray=".3 2.7" stroke-width="3" opacity=".52" />
+    <circle r="136" opacity=".22" stroke-width=".7"/>
+    <g transform="rotate(-33)">
+      <ellipse rx="183" ry="53" opacity=".64" stroke-width=".8"/>
+      <ellipse rx="176" ry="53" opacity=".3" stroke-width=".6"/>
+    </g>
+    <path d="M0 -142v12M0 130v12M-142 0h12M130 0h12" opacity=".6"/>
+    <circle cx="-66" cy="-119" r="2.2" fill="#ccb0fa"/>
+  </svg>
+  <button aria-label="Moon city lights" title="Light up the night side of the moon" aria-pressed="false" type="button" disabled>
+    <img src="/moon.webp" width="600" height="600" alt="" fetchpriority="high"/>
+    <canvas width="400" height="400" aria-hidden="true"></canvas>
+  </button>
+  <svg class="near" viewBox="-200 -200 400 400" fill="none" stroke="#c7a5ed" aria-hidden="true">
+    <g transform="rotate(-33)">
+      <path d="M-183 0A183 53 0 0 0 183 0" stroke-width=".85"/>
+      <path d="M-176 0A176 53 0 0 0 176 0" opacity=".32" stroke-width=".6"/>
+      <circle cx="-137" cy="35" r="2.6" fill="white" style="filter:drop-shadow(0 0 5px #c8a2fc)"/>
+    </g>
+  </svg>
+  <div class="trajectory">
+    <div class="craft" transition:name="traveller"><Satellite /></div>
+  </div>
+</div>
+
+<script>
+  import { initNightfall } from "@/lib/nightfall";
+
+  document.addEventListener("astro:page-load", () => {
+    const moon = document.querySelector<HTMLButtonElement>(".sky button");
+    if (moon) initNightfall(moon);
+  });
+</script>
+
+<style>
+  .sky {
+    position: absolute;
+    width: 57%;
+    right: max(-7%, -32px);
+    isolation: isolate;
+    top: 49%;
+    transform: translateY(-50%);
+    aspect-ratio: 1;
+    pointer-events: none;
+    background: radial-gradient(closest-side, #694b9d80, transparent 95%);
+  }
+  .dust {
+    position: absolute;
+    inset: -35% -90%;
+    background: url("/stardust.webp") center / contain no-repeat;
+    z-index: -1;
+    opacity: .91;
+    transition: opacity 1.2s ease;
+  }
+  .atlas { fill: #f2e3ff; }
+  .sky:has([aria-pressed="true"]) .dust { opacity: 1; }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover { box-shadow: -4px -3px 22px #bc9bff66; }
+  }
+  .sky > svg, .trajectory, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  button {
+    position: absolute;
+    inset: 26%;
+    width: 48%;
+    height: 48%;
+    z-index: 1;
+    background: #090914;
+    border-radius: 50%;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: box-shadow 220ms ease;
+  }
+  button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 6px; }
+
+  button.nightfall {
+    transition: none;
+    box-shadow: -2px -2px 4px rgb(206 230 255 / var(--night, 0)),
+      -5px -4px 24px rgb(101 156 255 / calc(var(--night, 0) * .55));
+  }
+  .near { z-index: 2; }
+  /* Change stacking order at the ends of the ellipse, clear of the lunar limb. */
+  .trajectory { transform: rotate(-33deg); animation: depth 42s steps(1) infinite; z-index: 3; }
+  .craft {
+    position: absolute;
+    width: 17%;
+    offset-path: ellipse(45.75% 13.25% at center);
+    offset-rotate: 33deg;
+    filter: brightness(1.75);
+    animation: orbit 42s linear infinite;
+  }
+  @keyframes depth { 50% { z-index: 0; } }
+  @keyframes orbit { to { offset-distance: 100%; } }
+  /* Hold the landing point until the shared satellite finishes its flight. */
+  :global(html:active-view-transition) .trajectory,
+  :global(html:active-view-transition) .craft { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) {
+    .trajectory, .craft { animation: none; }
+  }
+  @media (max-width: 600px) {
+    .sky { width: 51%; top: 39%; right: max(-6%, -20px); }
+    .atlas circle { r: 3px; }
+  }
+</style>

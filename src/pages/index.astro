@@ -1,6 +1,8 @@
 ---
 import { getCollection } from "astro:content";
 
+import FeaturedWork from "@/components/FeaturedWork.astro";
+import LunarOrbit from "@/components/LunarOrbit.astro";
 import PostCard from "@/components/PostCard.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -14,26 +16,32 @@ const posts = (await getCollection("posts", ({ data }) => !data.isDraft)).sort(
 const companies = [...new Set(work.map((w) => w.company))];
 const grouped = companies.map((company) => ({
 	company,
-	items: work.filter((w) => w.company === company),
+	items: work.filter((w) => !w.demo && w.company === company),
 }));
 ---
 
 <Layout>
   <div class="hero">
-    <h1 class="hero-name"><strong>Stefan</strong> Legg</h1>
-    <div class="hero-role">Software Engineer</div>
-    <div class="hero-sub">15+ years building for the web &mdash; currently at <a href="https://shopify.com" target="_blank" rel="noopener" class="shopify-link">Shopify</a></div>
-  </div>
-
-  <div class="section">
-    <h2 class="section-label">About</h2>
-    <div class="section-text">
-      I've been building for the web for <strong>over 15 years</strong> — everything from scrappy experiments to tools used by <strong>millions around the world</strong>. These days, I'm focused on React, TypeScript, and making commerce better for everyone.
+    <div class="identity">
+      <h1 class="hero-name"><strong>Stefan</strong> Legg</h1>
+      <div class="hero-role">
+        Senior Engineer
+        <span>@ <a href="https://shopify.com" target="_blank" rel="noopener" class="shopify-link">Shopify</a></span>
+      </div>
+      <LunarOrbit />
     </div>
+    <p class="intro">
+      I’ve spent over 16 years building for the web. These days, I work on
+      <a href="https://help.shopify.com/en/manual/markets/customizations/catalogs" target="_blank" rel="noopener noreferrer">catalogs</a>,
+      <a href="https://help.shopify.com/en/manual/markets" target="_blank" rel="noopener noreferrer">markets</a>, and
+      <a href="https://help.shopify.com/en/manual/products/product-status#sales-channel-availability" target="_blank" rel="noopener noreferrer">publishing</a>.
+    </p>
   </div>
 
+  <FeaturedWork />
+
   <div class="section">
-    <h2 class="section-label">Work</h2>
+    <h2 class="section-label" id="more-work">More work</h2>
     <div class="changelog">
       {grouped.map((group) => (
         <div class="changelog-group">
@@ -45,10 +53,10 @@ const grouped = companies.map((company) => ({
               <a href={item.link} target="_blank" rel="noopener noreferrer" class="changelog-entry">
                 <div class="changelog-title-row">
                   <span class="changelog-name">{item.title}</span>
-                  <span class="changelog-arrow">&nearr;</span>
+                  <span class="changelog-arrow" aria-hidden="true">&nearr;</span>
                 </div>
                 <p class="changelog-desc">{item.description}</p>
-                <span class="changelog-techs">{item.techs.join(" · ")}</span>
+                <span class="changelog-details">{item.details.join(" · ")}</span>
               </a>
             ))}
           </div>
@@ -96,6 +104,7 @@ const grouped = companies.map((company) => ({
     const render = () => {
       el.textContent = showElapsed ? formatElapsed(startedAt) : formatUTC(new Date());
       el.setAttribute('aria-pressed', String(showElapsed));
+      el.setAttribute('aria-label', 'Mission elapsed time, displaying ' + el.textContent);
       el.title = showElapsed ? 'Show UTC time' : 'Show time spent exploring';
     };
     render();
@@ -115,7 +124,8 @@ const grouped = companies.map((company) => ({
 
 <style>
   .hero {
-    padding: 56px 0 48px;
+    position: relative;
+    padding: 64px 0 78px;
     animation: hero-enter 240ms var(--ease-out) both;
   }
   @keyframes hero-enter {
@@ -135,32 +145,46 @@ const grouped = companies.map((company) => ({
   }
   .hero-name {
     font-family: var(--font-body);
-    font-size: clamp(48px, 12vw, 76px);
+    font-size: clamp(54px, 10vw, 86px);
     font-weight: 200; line-height: 1.0;
-    color: var(--text); letter-spacing: -0.5px;
+    color: #eeeaf9; letter-spacing: -0.035em;
     text-shadow: 0 0 40px rgba(160, 128, 196, 0.18);
   }
   .hero-name :global(strong) { font-weight: 600; }
   .hero-role {
-    font-family: var(--font-mono); font-size: 16px; font-weight: 400;
-    letter-spacing: 4px; text-transform: uppercase;
+    font-family: var(--font-mono); font-size: clamp(13px, 2vw, 16px); font-weight: 400;
+    letter-spacing: .2em; text-transform: uppercase;
     color: var(--accent); margin-top: 18px;
     text-shadow: 0 0 12px var(--accent-glow);
   }
-  .hero-sub {
-    font-family: var(--font-mono); font-size: 14px;
-    color: var(--text-label); margin-top: 10px;
-    letter-spacing: 1px;
+  .intro {
+    margin-top: 24px;
+    width: 50%;
+    font-size: clamp(21px, 3vw, 26px);
+    font-weight: 350;
+    color: var(--text-body);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+  .intro a {
+    color: var(--text);
+    text-decoration: underline 1px rgba(187, 154, 221, .65);
+    text-underline-offset: .18em;
+    transition: color 160ms ease, text-decoration-color 160ms ease;
+  }
+  .intro a:is(:hover, :focus-visible) {
+    color: var(--accent-bright);
+    text-decoration-color: currentColor;
   }
   .shopify-link {
-    color: var(--text-label);
-    text-decoration: none;
+    color: var(--accent-bright);
+    border-bottom: 1px solid #80708e;
     transition: color 0.2s ease;
   }
   .shopify-link:hover { color: #8bba6a; }
 
   .section {
-    padding: 48px 0;
+    padding: 36px 0;
   }
   .section-label {
     font-family: var(--font-mono); font-size: 14px; font-weight: 500;
@@ -171,15 +195,8 @@ const grouped = companies.map((company) => ({
   .section-label::after {
     content: ''; flex: 1; height: 1px; background: var(--text-rule);
   }
-  .section-text {
-    font-size: 24px; font-weight: 300; line-height: 1.85;
-    color: var(--text-body);
-  }
-  .section-text :global(strong) { color: var(--text-strong); font-weight: 500; }
-
   .changelog { display: flex; flex-direction: column; gap: 0; }
 
-  .changelog-group { }
   .changelog-group + .changelog-group { margin-top: 32px; }
 
   .changelog-company {
@@ -198,26 +215,39 @@ const grouped = companies.map((company) => ({
   }
 
   .changelog-entries {
-    border-left: 2px solid var(--text-rule);
-    padding-left: 24px;
+    --indent: 26px;
+    padding-left: 4px;
     display: flex; flex-direction: column;
   }
 
   .changelog-entry {
     display: flex; flex-direction: column; gap: 8px;
-    padding: 18px 0;
+    padding: 20px 0 20px var(--indent);
     text-decoration: none; color: inherit;
     position: relative;
   }
-  .changelog-entry + .changelog-entry {
-    border-top: 1px solid rgba(208, 216, 234, 0.05);
+  .changelog-entry::before, .changelog-entry::after {
+    content: "";
+    position: absolute;
+    top: 36px;
+    pointer-events: none;
   }
-  .changelog-entry:focus-visible .changelog-name { color: var(--accent-bright); }
-  .changelog-entry:focus-visible .changelog-arrow { color: var(--accent-bright); }
-
-  /* accent bar glow on hover */
-  .changelog-entries {
-    transition: border-color 0.3s;
+  .changelog-entry:not(:last-child)::before {
+    left: 0;
+    width: 1px; height: 100%;
+    background: linear-gradient(#b795de66, #9689cf26 50%, #b795de66);
+  }
+  .changelog-entry::after {
+    transform: translateY(-50%);
+    left: -4px; width: 9px; height: 9px;
+    border-radius: 50%;
+    border: 1px solid #957ab4;
+    background: var(--bg);
+    transition: background-color 160ms ease, box-shadow 160ms ease;
+  }
+  .changelog-entry:focus-visible { --highlight: var(--accent-bright); }
+  .changelog-entry:focus-visible::after {
+    background-color: white; box-shadow: 0 0 10px #c2a1ff;
   }
 
   .changelog-title-row {
@@ -225,30 +255,32 @@ const grouped = companies.map((company) => ({
   }
 
   .changelog-name {
-    font-size: 24px; font-weight: 500; color: var(--text);
+    font-size: 24px; line-height: 1.35; font-weight: 500; color: var(--highlight, var(--text));
     transition: color 160ms ease;
   }
 
   .changelog-arrow {
-    font-size: 15px; color: var(--text-muted);
+    font: 16px var(--font-mono); color: var(--highlight, var(--text-muted));
     transition: color 160ms ease, transform 160ms var(--ease-out);
     flex-shrink: 0;
   }
   @media (hover: hover) and (pointer: fine) {
-    .changelog-entry:hover .changelog-name { color: var(--accent-bright); }
+    .changelog-entry:hover { --highlight: var(--accent-bright); }
+    .changelog-entry:hover::after {
+      background-color: white; box-shadow: 0 0 10px #c2a1ff;
+    }
     .changelog-entry:hover .changelog-arrow {
-      color: var(--accent-bright);
       transform: translate(2px, -2px);
     }
   }
 
   .changelog-desc {
-    font-size: 19px; font-weight: 300; line-height: 1.7;
+    font-size: 20px; font-weight: 350; line-height: 1.5; text-wrap: pretty;
     color: var(--text-body);
   }
 
-  .changelog-techs {
-    font-family: var(--font-mono); font-size: 14px;
+  .changelog-details {
+    font-family: var(--font-mono); font-size: 12px;
     color: var(--text-label); letter-spacing: 0.5px;
   }
 
@@ -275,6 +307,19 @@ const grouped = companies.map((company) => ({
     cursor: pointer;
     transition: color 160ms ease;
   }
+  .footer-clock::before {
+    content: "";
+    display: inline-block;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    background: conic-gradient(currentColor 0 25%, transparent 25% 100%);
+    margin-right: 9px;
+    vertical-align: -.5px;
+    transition: transform 260ms var(--ease-out);
+  }
+  .footer-clock[aria-pressed="true"] { color: #efc57e; }
+  .footer-clock[aria-pressed="true"]::before { transform: rotate(180deg); }
   .footer-clock:disabled { cursor: default; }
   .footer-clock:focus-visible {
     outline: 2px solid var(--accent-bright);
@@ -286,9 +331,15 @@ const grouped = companies.map((company) => ({
   }
 
   @media (max-width: 600px) {
-    .hero { padding: 40px 0 36px; }
-    .hero-name { font-size: clamp(44px, 12vw, 48px); }
-    .changelog-entries { padding-left: 16px; }
+    .hero { padding: 48px 0 26px; }
+    .identity { position: relative; }
+    .hero-name { font-size: 11.5vw; }
+    .hero-role { font-size: clamp(11px, 3vw, 14px); letter-spacing: .18em; margin-top: 14px; }
+    .hero-role span { display: block; }
+    .intro { width: 100%; margin-top: max(32px, 10vw); font-size: 21px; }
+    .changelog-entries { --indent: 18px; }
+    .changelog-entry::before, .changelog-entry::after { top: 33px; }
+    .changelog-desc { font-size: 19px; }
     .changelog-name { font-size: 20px; }
     .footer { flex-direction: column; gap: 6px; text-align: center; }
     .footer-clock { align-self: center; text-align: center; }

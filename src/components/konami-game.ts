@@ -3,6 +3,8 @@
  * Dynamically imported only when the konami code is entered.
  */
 
+import { placeInViewport } from './konami-bounds';
+
 export function startGame(onDeactivate?: () => void) {
   let shipModeActive = false;
   let entitiesReady = false;
@@ -140,6 +142,10 @@ export function startGame(onDeactivate?: () => void) {
     for (const textNode of textNodes) {
       const parent = textNode.parentElement;
       if (!parent) continue;
+      // Inactive demo text keeps its layout box, so check that it's really showing
+      if (parent.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
+      // Chromium still measures SVG text inside a display: none group, but gives it no boxes
+      if (parent instanceof SVGElement && parent.getClientRects().length === 0) continue;
       const text = textNode.textContent || '';
       const styles = window.getComputedStyle(parent);
       const font = `${styles.fontWeight} ${styles.fontSize} ${styles.fontFamily}`;
@@ -160,13 +166,10 @@ export function startGame(onDeactivate?: () => void) {
     }
     // Drop fully off-screen entities; mark ones barely clipping the edge
     // so they still render but don't block victory
-    const edgeMargin = 10;
     entities = entities.filter(e => {
-      const visX = Math.min(e.x + e.width, w) - Math.max(e.x, 0);
-      const visY = Math.min(e.y + e.height, h) - Math.max(e.y, 0);
-      if (visX <= 0 || visY <= 0) return false;
-      if (visX < edgeMargin || visY < edgeMargin) e.edge = true;
-      return true;
+      const placement = placeInViewport(e, w, h);
+      e.edge = placement === 'edge';
+      return placement !== 'outside';
     });
 
     // Don't hide DOM content yet — we'll hide it after the first canvas frame

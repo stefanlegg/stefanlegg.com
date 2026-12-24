@@ -14,18 +14,22 @@ const { ...headTags } = Astro.props;
 ---
 
 <!DOCTYPE html>
-<html lang="en" transition:animate="none">
+<!-- A route-specific root snapshot would cover the content until the flight ends. -->
+<html lang="en" transition:name="root" transition:animate="none">
   <SEOTags {...headTags} />
   <body>
-    <canvas class="stars" id="stars" transition:persist></canvas>
+    <!-- Keep the drawing loop attached even when routes render different transition elements. -->
+    <canvas class="stars" id="stars" transition:persist="starfield"></canvas>
     <div class="grain" transition:persist transition:name="grain" transition:animate="none"></div>
     <div class="vignette" transition:persist transition:name="vignette" transition:animate="none"></div>
 
-    <div class="page">
-      <Header />
-      <main transition:name="page-content" transition:animate={fade({ duration: "220ms" })}>
-        <slot />
-      </main>
+    <div class="page-clip">
+      <div class="page">
+        <Header />
+        <main transition:name="page-content" transition:animate={fade({ duration: "190ms" })}>
+          <slot />
+        </main>
+      </div>
     </div>
 
     <div class="scroll-secret">
@@ -65,10 +69,27 @@ const { ...headTags } = Astro.props;
 <style is:global>
   /* Crossfade content without morphing the height of different pages. */
   ::view-transition-group(page-content) { animation: none; }
+  ::view-transition-old(page-content) {
+    animation-duration: 105ms;
+    animation-timing-function: ease-out;
+  }
+  ::view-transition-new(page-content) { animation-timing-function: ease-out; }
+
+  /* Move one copy of the same SVG, without a second fade mid-flight. */
+  ::view-transition-old(traveller) { display: none; }
+  ::view-transition-new(traveller) { animation: none; }
+  ::view-transition-group(traveller) {
+    animation-duration: 460ms;
+    animation-timing-function: cubic-bezier(.34, .05, .28, 1);
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(traveller) { animation: none; }
+  }
 
   /* Transition snapshots sit above the document. Carry the overlays into that
      layer too, preserving their normal stacking order without fading them. */
-  ::view-transition-group(vignette) { z-index: 9996; animation: none; }
+  ::view-transition-group(vignette) { animation: none; }
   ::view-transition-group(grain) { z-index: 9998; animation: none; }
 
   /* Star field canvas */
@@ -78,7 +99,7 @@ const { ...headTags } = Astro.props;
 
   /* Vignette */
   .vignette {
-    position: fixed; inset: 0; z-index: 9996; pointer-events: none;
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 45%, rgba(6, 7, 12, 0.5) 80%, rgba(6, 7, 12, 0.8) 100%);
   }
 
@@ -90,6 +111,7 @@ const { ...headTags } = Astro.props;
     background-size: 200px;
   }
 
+  .page-clip { overflow-x: clip; }
   .page {
     max-width: 840px; margin: 0 auto;
     padding: 0 32px 120px; position: relative; z-index: 1;
