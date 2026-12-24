@@ -37,9 +37,3 @@ Sometimes the win is just doing *anything*. Shipping something small. Tinkering 
 If you’re wired like me, you probably want your time to “matter.” That’s fine. But ironically, the stuff that ends up mattering is often the stuff you didn’t assign much value to upfront. It’s the weekend project that got you unstuck. The script you wrote just to make your own life easier. The idea that seemed too basic until someone else found it useful.
 
 The learning is in the doing. Not in the strategizing. And definitely not in the overthinking.
-
-## A Friendly Nudge
-
-If you’re sitting there trying to decide between ten project ideas—or waiting for a better one to strike—you’re already too far in your own head. Pick the one you can start today. Even if it’s dumb. Even if you abandon it. Just start.
-
-The only wrong move is trying to engineer the perfect move before you make one.
