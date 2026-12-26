@@ -3,6 +3,7 @@
  * Dynamically imported only when the konami code is entered.
  */
 
+import { CELL, type PageArt, measureArt, renderArt } from './konami-art';
 import { placeInViewport } from './konami-bounds';
 
 export function startGame(onDeactivate?: () => void) {
@@ -13,7 +14,6 @@ export function startGame(onDeactivate?: () => void) {
   const hud = document.getElementById('ship-hud') as HTMLDivElement;
   const scoreValue = document.getElementById('score-value') as HTMLSpanElement;
   const bombIndicator = document.getElementById('bomb-indicator') as HTMLDivElement;
-  const loadingEl = document.getElementById('capture-loading') as HTMLDivElement;
   const dialog = document.getElementById('game-dialog') as HTMLDialogElement;
   const exitButton = document.getElementById('game-exit') as HTMLButtonElement;
   const status = document.getElementById('game-status') as HTMLParagraphElement;
@@ -29,13 +29,20 @@ export function startGame(onDeactivate?: () => void) {
   let lastTime = 0;
   let gameTime = 0;
   let backgroundCanvas: HTMLCanvasElement | null = null;
-  
+  let art: PageArt | null = null;
+  let artOwners: (Entity | undefined)[] = []; // which piece fills each hit-grid cell
+
+  interface TextLine { color: string; offset: number; thickness: number; }
   interface Entity {
     id: number; text: string; x: number; y: number;
     width: number; height: number; font: string; color: string;
     vx: number; vy: number; rotation: number; rotationSpeed: number;
     destroyed: boolean; alpha: number;
-    edge?: boolean; // mostly off-screen — rendered but doesn't count for victory
+    edge?: boolean; // mostly off-screen or tiny — rendered but doesn't count for victory
+    ascent?: number; // text only: distance from the top of the box to the baseline
+    lines?: TextLine[]; // text only: underlines and strikethroughs
+    cells?: number[]; // artwork still attached to the page
+    sprite?: HTMLCanvasElement; // artwork pulled loose by a black hole
   }
   let entities: Entity[] = [];
 
@@ -105,77 +112,215 @@ export function startGame(onDeactivate?: () => void) {
   let introShipEndY = 0;
   let domHidden = false;
 
-  function extractCharacterEntities(): void {
-    loadingEl.classList.add('active');
-    const starsCanvas = document.getElementById('stars') as HTMLCanvasElement;
-    if (starsCanvas) {
-      backgroundCanvas = document.createElement('canvas');
-      backgroundCanvas.width = w * dpr;
-      backgroundCanvas.height = h * dpr;
-      const bgCtx = backgroundCanvas.getContext('2d')!;
-      bgCtx.drawImage(starsCanvas, 0, 0, w * dpr, h * dpr);
+  function createPageCanvas(): HTMLCanvasElement {
+    const page = document.createElement('canvas');
+    page.width = w * dpr;
+    page.height = h * dpr;
+    return page;
+  }
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = 1; colorCanvas.height = 1;
+  const colorCtx = colorCanvas.getContext('2d', { willReadFrequently: true })!;
+  function getColorAsRgba(cssColor: string): string {
+    colorCtx.clearRect(0, 0, 1, 1);
+    colorCtx.fillStyle = cssColor;
+    colorCtx.fillRect(0, 0, 1, 1);
+    const data = colorCtx.getImageData(0, 0, 1, 1).data;
+    return `rgba(${data[0]}, ${data[1]}, ${data[2]}, ${data[3] / 255})`;
+  }
+
+  function transformCase(char: string, transform: string): string {
+    if (transform === 'uppercase') return char.toUpperCase();
+    if (transform === 'lowercase') return char.toLowerCase();
+    return char;
+  }
+
+  // Lines set on a link or <s> also run through the elements inside it
+  function getTextLines(element: Element, root: Element, baseSize: number): TextLine[] {
+    const lines: TextLine[] = [];
+    for (let el: Element | null = element; el && el !== root; el = el.parentElement) {
+      const styles = window.getComputedStyle(el);
+      const kind = styles.textDecorationLine;
+      if (kind === 'none') continue;
+      const thickness = Math.max(1, parseFloat(styles.textDecorationThickness) || baseSize / 16);
+      const color = getColorAsRgba(styles.textDecorationColor);
+      if (kind.includes('underline')) {
+        lines.push({ color, thickness, offset: parseFloat(styles.textUnderlineOffset) || baseSize * 0.1 });
+      }
+      if (kind.includes('line-through')) lines.push({ color, thickness, offset: -baseSize * 0.3 });
     }
+    return lines;
+  }
 
-    const mainContent = document.querySelector('main');
-    if (!mainContent) { loadingEl.classList.remove('active'); entitiesReady = true; return; }
+  interface TextStyle { font: string; color: string; transform: string; ascent: number; lines: TextLine[]; }
+  function getTextStyle(styles: CSSStyleDeclaration, scale = 1, fill = styles.color, lines: TextLine[] = []): TextStyle {
+    const font = `${styles.fontStyle} ${styles.fontWeight} ${parseFloat(styles.fontSize) * scale}px ${styles.fontFamily}`;
+    ctx.font = font;
+    return { font, lines, color: getColorAsRgba(fill), transform: styles.textTransform, ascent: ctx.measureText('x').fontBoundingBoxAscent };
+  }
 
-    let entityId = 0;
-    const walker = document.createTreeWalker(mainContent, NodeFilter.SHOW_TEXT, {
-      acceptNode: (node) => (node.textContent && node.textContent.trim().length > 0) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
-    });
+  let entityId = 0;
+  function addEntity(text: string, x: number, y: number, width: number, height: number, font: string, color: string): Entity {
+    const entity: Entity = { id: entityId++, text, x, y, width, height, font, color, vx: 0, vy: 0, rotation: 0, rotationSpeed: 0, destroyed: false, alpha: 1 };
+    entities.push(entity);
+    return entity;
+  }
 
-    const textNodes: Text[] = [];
-    let node: Text | null;
-    while ((node = walker.nextNode() as Text | null)) textNodes.push(node);
-
-    const colorCanvas = document.createElement('canvas');
-    colorCanvas.width = 1; colorCanvas.height = 1;
-    const colorCtx = colorCanvas.getContext('2d')!;
-    function getColorAsRgba(cssColor: string): string {
-      colorCtx.clearRect(0, 0, 1, 1);
-      colorCtx.fillStyle = cssColor;
-      colorCtx.fillRect(0, 0, 1, 1);
-      const data = colorCtx.getImageData(0, 0, 1, 1).data;
-      return `rgba(${data[0]}, ${data[1]}, ${data[2]}, ${data[3] / 255})`;
+  function addText(textNode: Text, style: TextStyle) {
+    const range = document.createRange();
+    const letters: { char: string; rect: DOMRect }[] = [];
+    for (let i = 0; i < textNode.data.length; i++) {
+      const char = textNode.data[i];
+      if (/\s/.test(char)) continue;
+      range.setStart(textNode, i);
+      range.setEnd(textNode, i + 1);
+      const rect = range.getBoundingClientRect();
+      if (rect.width >= 1 && rect.height >= 1) letters.push({ char, rect });
     }
+    let dx = 0, dy = 0;
+    if (textNode.parentElement instanceof SVGElement) {
+      // WebKit measures SVG letters without their y attribute, but gets the whole element right
+      const box = textNode.parentElement.getBoundingClientRect();
+      dx = box.left - Math.min(...letters.map(({ rect }) => rect.left));
+      dy = box.top - Math.min(...letters.map(({ rect }) => rect.top));
+    }
+    for (const { char, rect } of letters) {
+      const entity = addEntity(transformCase(char, style.transform), rect.left + dx, rect.top + dy, rect.width, rect.height, style.font, style.color);
+      entity.ascent = style.ascent;
+      entity.lines = style.lines;
+    }
+  }
 
-    for (const textNode of textNodes) {
+  function extractText(root: Element) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const textNode = walker.currentNode as Text;
       const parent = textNode.parentElement;
-      if (!parent) continue;
+      if (!parent || !textNode.data.trim()) continue;
       // Inactive demo text keeps its layout box, so check that it's really showing
       if (parent.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
-      // Chromium still measures SVG text inside a display: none group, but gives it no boxes
-      if (parent instanceof SVGElement && parent.getClientRects().length === 0) continue;
-      const text = textNode.textContent || '';
       const styles = window.getComputedStyle(parent);
-      const font = `${styles.fontWeight} ${styles.fontSize} ${styles.fontFamily}`;
-      const color = getColorAsRgba(styles.color);
-      const range = document.createRange();
-      
-      for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        if (char === ' ' || char === '\n' || char === '\t') continue;
-        try {
-          range.setStart(textNode, i);
-          range.setEnd(textNode, i + 1);
-          const rect = range.getBoundingClientRect();
-          if (rect.width < 1 || rect.height < 1) continue;
-          entities.push({ id: entityId++, text: char, x: rect.left, y: rect.top, width: rect.width, height: rect.height, font, color, vx: 0, vy: 0, rotation: 0, rotationSpeed: 0, destroyed: false, alpha: 1 });
-        } catch (e) { continue; }
+      if (parent instanceof SVGElement) {
+        // Chromium still measures SVG text inside a display: none group, but gives it no boxes
+        if (parent.getClientRects().length === 0) continue;
+        const matrix = parent instanceof SVGGraphicsElement ? parent.getScreenCTM() : null;
+        const scale = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
+        addText(textNode, getTextStyle(styles, scale, styles.fill === 'none' ? styles.color : styles.fill));
+      } else {
+        addText(textNode, getTextStyle(styles, 1, styles.color, getTextLines(parent, root, parseFloat(styles.fontSize))));
       }
     }
+  }
+
+  /** Copy the page into breakable entities. Artwork takes a moment to render. */
+  async function extractPage(): Promise<void> {
+    const background = createPageCanvas();
+    const bgCtx = background.getContext('2d', { willReadFrequently: true })!;
+    const starsCanvas = document.getElementById('stars') as HTMLCanvasElement | null;
+    if (starsCanvas) bgCtx.drawImage(starsCanvas, 0, 0, background.width, background.height);
+    backgroundCanvas = background;
+
+    const mainContent = document.querySelector('main');
+    if (!mainContent) return;
+    extractText(mainContent);
+
+    try {
+      const { layers, labels } = measureArt(mainContent);
+      for (const { text, rect, style } of labels) {
+        const { font, color, ascent } = getTextStyle(style);
+        addEntity(text, rect.left, rect.top, rect.width, rect.height, font, color).ascent = ascent;
+      }
+      const page = await renderArt(layers, w, h, dpr);
+      if (!shipModeActive) return;
+      bgCtx.drawImage(page.scenery, 0, 0);
+      art = page;
+      for (const piece of page.pieces) {
+        const entity = addEntity('', piece.x * CELL, piece.y * CELL, piece.width * CELL, piece.height * CELL, '', piece.color);
+        entity.cells = piece.cells;
+        // Slivers and small stars are fun to hit but tedious to hunt down
+        entity.edge = Math.max(entity.width, entity.height) < 12;
+        for (const cell of piece.cells) artOwners[cell] = entity;
+      }
+    } catch (error) {
+      // The text is still playable on its own
+      console.warn('Could not copy the artwork into the game', error);
+    }
+
     // Drop fully off-screen entities; mark ones barely clipping the edge
     // so they still render but don't block victory
     entities = entities.filter(e => {
       const placement = placeInViewport(e, w, h);
-      e.edge = placement === 'edge';
+      e.edge ||= placement === 'edge';
       return placement !== 'outside';
     });
+  }
 
-    // Don't hide DOM content yet — we'll hide it after the first canvas frame
-    // is painted so there's never a gap where neither is visible
-    loadingEl.classList.remove('active');
-    entitiesReady = true;
+  /** Call back with each hit-grid cell a piece covers, in canvas pixels. */
+  function forEachArtCell(cells: number[], callback: (x: number, y: number, width: number, height: number) => void) {
+    if (!art) return;
+    const { cols } = art;
+    const px = (cell: number) => Math.round(cell * CELL * dpr);
+    for (const cell of cells) {
+      const x = cell % cols, y = Math.floor(cell / cols);
+      callback(px(x), px(y), px(x + 1) - px(x), px(y + 1) - px(y));
+    }
+  }
+
+  function eraseArt(entity: Entity) {
+    if (!art || !entity.cells) return;
+    const { cols, rows } = art;
+    const cells = new Set(entity.cells);
+    for (const cell of entity.cells) {
+      artOwners[cell] = undefined;
+      // Take the faint edges around the piece too, unless they belong to another
+      const x = cell % cols, y = Math.floor(cell / cols);
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(rows - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(cols - 1, x + 1); nx++) {
+          const next = ny * cols + nx;
+          if (!artOwners[next]) cells.add(next);
+        }
+      }
+    }
+    const artCtx = art.art.getContext('2d')!;
+    forEachArtCell([...cells], (x, y, width, height) => artCtx.clearRect(x, y, width, height));
+    entity.cells = undefined;
+  }
+
+  /** Lift a piece off the page so it can move on its own. */
+  function detachArt(entity: Entity) {
+    if (!art || !entity.cells) return;
+    const left = Math.round(entity.x * dpr), top = Math.round(entity.y * dpr);
+    const sprite = document.createElement('canvas');
+    sprite.width = Math.ceil(entity.width * dpr) + 1;
+    sprite.height = Math.ceil(entity.height * dpr) + 1;
+    const spriteCtx = sprite.getContext('2d', { willReadFrequently: true })!;
+    spriteCtx.beginPath();
+    forEachArtCell(entity.cells, (x, y, width, height) => spriteCtx.rect(x - left, y - top, width, height));
+    spriteCtx.clip();
+    spriteCtx.drawImage(art.art, -left, -top);
+    eraseArt(entity);
+    entity.sprite = sprite;
+  }
+
+  /** Find the piece a bullet passed through during the last frame. */
+  function findArtHit(bullet: Bullet, dt: number): Entity | undefined {
+    if (!art) return;
+    const { cols, rows } = art;
+    const travelled = Math.hypot(bullet.vx, bullet.vy) * dt;
+    const steps = Math.max(1, Math.ceil(travelled / CELL));
+    for (let step = steps - 1; step >= 0; step--) {
+      const back = (dt * step) / steps;
+      const x = bullet.x - bullet.vx * back, y = bullet.y - bullet.vy * back;
+      const top = Math.max(0, Math.floor((y - bullet.radius) / CELL)), bottom = Math.min(rows - 1, Math.floor((y + bullet.radius) / CELL));
+      const left = Math.max(0, Math.floor((x - bullet.radius) / CELL)), right = Math.min(cols - 1, Math.floor((x + bullet.radius) / CELL));
+      for (let cy = top; cy <= bottom; cy++) {
+        for (let cx = left; cx <= right; cx++) {
+          const owner = artOwners[cy * cols + cx];
+          if (owner) return owner;
+        }
+      }
+    }
   }
 
   function activateShipMode() {
@@ -196,10 +341,17 @@ export function startGame(onDeactivate?: () => void) {
   let scrollLockY = 0;
   function onScrollLock() { window.scrollTo(0, scrollLockY); }
 
-  function beginIntro() {
+  async function beginIntro() {
     // Lock scroll in place — the scrollbar stays, so zero layout shift
     scrollLockY = window.scrollY;
     window.addEventListener('scroll', onScrollLock);
+
+    // The page stays as it is until its copy is ready. Give up after a while
+    // instead of holding the game back, and play with whatever is there.
+    await Promise.race([extractPage(), new Promise(resolve => setTimeout(resolve, 2000))]);
+    if (!shipModeActive) return;
+    entitiesReady = true;
+    lastTime = performance.now();
 
     // Skip the CSS opacity transition so canvas appears instantly over the DOM —
     // no fade means no frame where both are visible
@@ -208,8 +360,6 @@ export function startGame(onDeactivate?: () => void) {
     // Force style recalc, then restore transition for the exit fade-out
     canvas.offsetHeight;
     canvas.style.transition = '';
-
-    extractCharacterEntities();
 
     // Ship starts below the screen and flies to center
     ship.x = w / 2;
@@ -252,6 +402,7 @@ export function startGame(onDeactivate?: () => void) {
     const mainContent = document.querySelector('main') as HTMLElement;
     if (mainContent) mainContent.style.visibility = '';
     entities = []; bullets.length = 0; particles.length = 0; backgroundCanvas = null;
+    art = null; artOwners = [];
     pickups.length = 0; blackHoles.length = 0;
     victoryTriggered = false; victoryTime = 0; victoryMessage = "";
     introActive = false; introTime = 0; domHidden = false;
@@ -270,6 +421,8 @@ export function startGame(onDeactivate?: () => void) {
   function deactivateShipMode(instant = false) {
     if (!shipModeActive) return;
     if (instant || reducedMotion.matches) { cleanupShipMode(); return; }
+    // Still copying the page, so there's nothing on screen to fade out
+    if (!entitiesReady) { cleanupShipMode(); return; }
     if (outroActive) return;
 
     outroActive = true;
@@ -641,6 +794,7 @@ export function startGame(onDeactivate?: () => void) {
           const dist = Math.sqrt(dx * dx + dy * dy);
           
           if (dist < bh.radius) {
+            detachArt(entity);
             // Pull toward center
             const force = (1 - dist / bh.radius) * 800;
             entity.vx += (dx / dist) * force * dt;
@@ -728,27 +882,25 @@ export function startGame(onDeactivate?: () => void) {
   function destroyEntity(entity: Entity) {
     if (entity.destroyed) return;
     entity.destroyed = true; entity.alpha = 0;
+    eraseArt(entity);
     const cx = entity.x + entity.width / 2, cy = entity.y + entity.height / 2;
     spawnExplosion(cx, cy, entity.width, entity.height, entity.color);
     score += 10; scoreValue.textContent = score.toString();
   }
 
-  function checkBulletCollisions() {
+  function checkBulletCollisions(dt: number) {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const bullet = bullets[i] as any;
-      for (const entity of entities) {
-        if (entity.destroyed && entity.alpha <= 0) continue;
-        if (bullet.x >= entity.x && bullet.x <= entity.x + entity.width && bullet.y >= entity.y && bullet.y <= entity.y + entity.height) {
-          if (bullet.isBlackHole) {
-            // Detonate black hole at impact point
-            detonateBlackHole(bullet.x, bullet.y);
-          } else {
-            if (!entity.destroyed) destroyEntity(entity);
-          }
-          bullets.splice(i, 1);
-          break;
-        }
-      }
+      // Text sits on top of the artwork, so it takes the hit first. Attached
+      // artwork is checked by shape, since most of its box can be empty.
+      const hit = entities.find(entity => !entity.destroyed && !entity.cells
+        && bullet.x >= entity.x && bullet.x <= entity.x + entity.width
+        && bullet.y >= entity.y && bullet.y <= entity.y + entity.height)
+        ?? findArtHit(bullet, dt);
+      if (!hit) continue;
+      if (bullet.isBlackHole) detonateBlackHole(bullet.x, bullet.y);
+      else destroyEntity(hit);
+      bullets.splice(i, 1);
     }
   }
 
@@ -804,12 +956,25 @@ export function startGame(onDeactivate?: () => void) {
   }
 
   function drawEntities() {
+    if (art) {
+      // Leftover specks fade out behind the victory message
+      ctx.save();
+      if (victoryTriggered) ctx.globalAlpha = Math.max(0, 1 - (gameTime - victoryTime));
+      ctx.drawImage(art.art, 0, 0, art.art.width / dpr, art.art.height / dpr);
+      ctx.restore();
+    }
     for (const entity of entities) {
-      if (entity.alpha <= 0) continue;
+      if (entity.alpha <= 0 || entity.cells) continue;
       ctx.save(); ctx.globalAlpha = Math.max(0, entity.alpha);
       let drawX = entity.x, drawY = entity.y;
       if (entity.destroyed) { const cx = entity.x + entity.width / 2, cy = entity.y + entity.height / 2; ctx.translate(cx, cy); ctx.rotate(entity.rotation); drawX = -entity.width / 2; drawY = -entity.height / 2; }
-      ctx.font = entity.font; ctx.fillStyle = entity.color; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(entity.text, drawX, drawY);
+      if (entity.sprite) {
+        ctx.drawImage(entity.sprite, drawX, drawY, entity.sprite.width / dpr, entity.sprite.height / dpr);
+      } else {
+        const baseline = drawY + (entity.ascent ?? 0);
+        for (const line of entity.lines ?? []) { ctx.fillStyle = line.color; ctx.fillRect(drawX, Math.round((baseline + line.offset) * dpr) / dpr, entity.width, line.thickness); }
+        ctx.font = entity.font; ctx.fillStyle = entity.color; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText(entity.text, drawX, baseline);
+      }
       ctx.restore();
     }
   }
@@ -976,7 +1141,7 @@ export function startGame(onDeactivate?: () => void) {
         updateParticles(dt);
         updatePickups(dt);
         updateBlackHoles(dt);
-        checkBulletCollisions();
+        checkBulletCollisions(dt);
         checkUpgrades();
         checkVictory();
         updateVictory();
