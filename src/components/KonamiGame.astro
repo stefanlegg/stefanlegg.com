@@ -1,7 +1,7 @@
 ---
 /**
  * Konami Code Easter Egg
- * Trigger: ↑↑↓↓←→←→BA
+ * Trigger: ↑↑↓↓←→←→BA, typed or tapped on the gamepad in ScrollSecret.astro
  * 
  * This component only sets up a lightweight keydown listener.
  * The actual game code is lazy-loaded only when the sequence is completed.
@@ -78,6 +78,18 @@
   @keyframes bomb-pulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
   #ship-hint { font-family: var(--font-mono); font-size: 13px; color: rgba(208, 216, 234, 0.8); margin-top: 12px; letter-spacing: 1px; line-height: 1.6; }
   #ship-hint div { margin-bottom: 2px; }
+
+  /* Thumbs cover the bottom corners, and the controls label themselves. */
+  @media (pointer: coarse), (hover: none) {
+    #game-dialog, #game-canvas {
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    }
+    #game-exit { top: 16px; right: 16px; bottom: auto; }
+    #game-exit span, #ship-hint, #bomb-indicator.active { display: none; }
+    #ship-hud { top: 16px; left: 16px; padding: 8px 14px; }
+    #ship-score { font-size: 15px; letter-spacing: 2px; }
+  }
 
   @keyframes flash-out { from { opacity: 1; } to { opacity: 0; } }
 

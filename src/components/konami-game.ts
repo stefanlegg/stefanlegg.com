@@ -4,7 +4,17 @@
  */
 
 import { CELL, type PageArt, measureArt, renderArt } from './konami-art';
-import { placeInViewport } from './konami-bounds';
+import { getWorldSpan, placeInViewport } from './konami-bounds';
+import { type TouchControls, createTouchControls, turnTowards } from './konami-touch';
+
+/** How much page a touch player can fly over, in screens. */
+const ROAM_SCREENS = 3;
+/** Keeps the copy of the page within mobile canvas limits. */
+const MAX_WORLD_HEIGHT = 4096;
+/** Lets the last lines of the world rise clear of the thumbs. */
+const THUMB_SPACE = 170;
+/** Lets the top of the world drop clear of the score and exit button. */
+const HUD_SPACE = 64;
 
 export function startGame(onDeactivate?: () => void) {
   let shipModeActive = false;
@@ -18,12 +28,21 @@ export function startGame(onDeactivate?: () => void) {
   const exitButton = document.getElementById('game-exit') as HTMLButtonElement;
   const status = document.getElementById('game-status') as HTMLParagraphElement;
   if (!canvas || !hud || !dialog || !exitButton || !status) return;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  // On touch screens the world is taller than the screen and a camera follows
+  // the ship. Everywhere else the world is exactly what's visible.
+  const roaming = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  // Phones need the GPU to redraw this many pixels every frame
+  const ctx = canvas.getContext('2d', { willReadFrequently: !roaming })!;
   const previousFocus = document.activeElement;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let w = 0, h = 0;
   let dpr = 1;
+  let worldTop = 0; // where the world starts, relative to the viewport at launch
+  let worldH = 0;
+  let cameraY = 0;
+  let startCameraY = 0;
+  let touch: TouchControls | null = null;
   let score = 0;
   let animId: number | null = null;
   let lastTime = 0;
@@ -31,6 +50,8 @@ export function startGame(onDeactivate?: () => void) {
   let backgroundCanvas: HTMLCanvasElement | null = null;
   let art: PageArt | null = null;
   let artOwners: (Entity | undefined)[] = []; // which piece fills each hit-grid cell
+
+  const nav = document.querySelector<HTMLElement>('.nav');
 
   interface TextLine { color: string; offset: number; thickness: number; }
   interface Entity {
@@ -83,7 +104,14 @@ export function startGame(onDeactivate?: () => void) {
   // Victory state
   let victoryTriggered = false;
   let victoryTime = 0;
-  const victoryMessages = [
+  const victoryMessages = roaming ? [
+    "Mission successful: time wasted!",
+    "Congratulations! You broke the internet.",
+    "You monster... that page had a family.",
+    "DOM: Destroyed On Mayhem",
+    "Shake to undo won't save you now",
+    "Achievement Unlocked: Thumb Warrior",
+  ] : [
     "Mission successful: time wasted!",
     "Congratulations! You broke the internet.",
     "You monster... that page had a family.",
@@ -94,7 +122,9 @@ export function startGame(onDeactivate?: () => void) {
   let victoryMessage = "";
 
   function resize() {
-    dpr = window.devicePixelRatio || 1;
+    // The copy of the page was made for the old layout, so a rotation ends the game
+    if (roaming && shipModeActive && w > 0 && w !== window.innerWidth) { deactivateShipMode(true); return; }
+    dpr = Math.min(window.devicePixelRatio || 1, roaming ? 2 : Infinity);
     w = window.innerWidth;
     h = window.innerHeight;
     canvas.width = w * dpr;
@@ -162,10 +192,12 @@ export function startGame(onDeactivate?: () => void) {
 
   let entityId = 0;
   function addEntity(text: string, x: number, y: number, width: number, height: number, font: string, color: string): Entity {
-    const entity: Entity = { id: entityId++, text, x, y, width, height, font, color, vx: 0, vy: 0, rotation: 0, rotationSpeed: 0, destroyed: false, alpha: 1 };
+    const entity: Entity = { id: entityId++, text, x, y: y - worldTop, width, height, font, color, vx: 0, vy: 0, rotation: 0, rotationSpeed: 0, destroyed: false, alpha: 1 };
     entities.push(entity);
     return entity;
   }
+
+  const inWorld = ({ top, bottom }: DOMRect) => bottom > worldTop && top < worldTop + worldH;
 
   function addText(textNode: Text, style: TextStyle) {
     const range = document.createRange();
@@ -200,6 +232,8 @@ export function startGame(onDeactivate?: () => void) {
       if (!parent || !textNode.data.trim()) continue;
       // Inactive demo text keeps its layout box, so check that it's really showing
       if (parent.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
+      // Measuring every letter is slow, so skip whole blocks that are out of reach
+      if (parent instanceof HTMLElement && ![...parent.getClientRects()].some(inWorld)) continue;
       const styles = window.getComputedStyle(parent);
       if (parent instanceof SVGElement) {
         // Chromium still measures SVG text inside a display: none group, but gives it no boxes
@@ -216,7 +250,7 @@ export function startGame(onDeactivate?: () => void) {
   /** Copy the page into breakable entities. Artwork takes a moment to render. */
   async function extractPage(): Promise<void> {
     const background = createPageCanvas();
-    const bgCtx = background.getContext('2d', { willReadFrequently: true })!;
+    const bgCtx = background.getContext('2d', { willReadFrequently: !roaming })!;
     const starsCanvas = document.getElementById('stars') as HTMLCanvasElement | null;
     if (starsCanvas) bgCtx.drawImage(starsCanvas, 0, 0, background.width, background.height);
     backgroundCanvas = background;
@@ -226,17 +260,18 @@ export function startGame(onDeactivate?: () => void) {
     extractText(mainContent);
 
     try {
-      const { layers, labels } = measureArt(mainContent);
+      const { layers, labels } = measureArt(mainContent, { top: worldTop, width: w, height: worldH });
       for (const { text, rect, style } of labels) {
         const { font, color, ascent } = getTextStyle(style);
         addEntity(text, rect.left, rect.top, rect.width, rect.height, font, color).ascent = ascent;
       }
-      const page = await renderArt(layers, w, h, dpr);
+      const page = await renderArt(layers, { top: worldTop, width: w, height: worldH, dpr, inMemory: !roaming });
       if (!shipModeActive) return;
-      bgCtx.drawImage(page.scenery, 0, 0);
+      // A roaming camera moves over the scenery while the stars stay put
+      if (!roaming) bgCtx.drawImage(page.scenery, 0, 0);
       art = page;
       for (const piece of page.pieces) {
-        const entity = addEntity('', piece.x * CELL, piece.y * CELL, piece.width * CELL, piece.height * CELL, '', piece.color);
+        const entity = addEntity('', piece.x * CELL, piece.y * CELL + worldTop, piece.width * CELL, piece.height * CELL, '', piece.color);
         entity.cells = piece.cells;
         // Slivers and small stars are fun to hit but tedious to hunt down
         entity.edge = Math.max(entity.width, entity.height) < 12;
@@ -250,7 +285,7 @@ export function startGame(onDeactivate?: () => void) {
     // Drop fully off-screen entities; mark ones barely clipping the edge
     // so they still render but don't block victory
     entities = entities.filter(e => {
-      const placement = placeInViewport(e, w, h);
+      const placement = placeInViewport(e, w, worldH);
       e.edge ||= placement === 'edge';
       return placement !== 'outside';
     });
@@ -325,13 +360,19 @@ export function startGame(onDeactivate?: () => void) {
 
   function activateShipMode() {
     if (shipModeActive) return;
-    shipModeActive = true;
     resize();
+    shipModeActive = true;
+    ({ top: worldTop, height: worldH } = roaming
+      ? getWorldSpan(window.scrollY, h, document.documentElement.scrollHeight, Math.min(h * ROAM_SCREENS, MAX_WORLD_HEIGHT))
+      : { top: 0, height: h });
+    cameraY = startCameraY = -worldTop;
+    if (roaming) touch = createTouchControls(canvas);
     window.addEventListener('resize', resize);
     dialog.showModal();
     dialog.focus({ preventScroll: true });
     status.textContent = 'Game started. Fly and shoot to clear the page. Essential gameplay includes movement. Press Escape or use Exit game to return.';
-    
+    if (roaming) status.textContent = 'Game started. Drag on the left to fly and hold the right to shoot. Essential gameplay includes movement. Use Exit game to return.';
+
     score = 0; scoreValue.textContent = '0'; gameTime = 0;
     lastTime = performance.now();
     beginIntro();
@@ -348,7 +389,7 @@ export function startGame(onDeactivate?: () => void) {
 
     // The page stays as it is until its copy is ready. Give up after a while
     // instead of holding the game back, and play with whatever is there.
-    await Promise.race([extractPage(), new Promise(resolve => setTimeout(resolve, 2000))]);
+    await Promise.race([extractPage(), new Promise(resolve => setTimeout(resolve, roaming ? 5000 : 2000))]);
     if (!shipModeActive) return;
     entitiesReady = true;
     lastTime = performance.now();
@@ -363,8 +404,8 @@ export function startGame(onDeactivate?: () => void) {
 
     // Ship starts below the screen and flies to center
     ship.x = w / 2;
-    introShipStartY = h + 80;
-    introShipEndY = h / 2;
+    introShipStartY = cameraY + h + 80;
+    introShipEndY = cameraY + h / 2;
     ship.y = reducedMotion.matches ? introShipEndY : introShipStartY;
     ship.vx = 0; ship.vy = 0;
     ship.angle = -Math.PI / 2; // pointing up
@@ -380,6 +421,19 @@ export function startGame(onDeactivate?: () => void) {
   let domRevealed = false;
   const outroDuration = 0.5;
 
+  /** Bring the real page back, scrolled to wherever the ship ended up. */
+  function revealPage() {
+    if (domRevealed) return;
+    domRevealed = true;
+    if (nav) nav.style.transform = '';
+    if (domHidden && roaming) {
+      scrollLockY = Math.max(0, scrollLockY + cameraY - startCameraY);
+      window.scrollTo({ top: scrollLockY, behavior: 'instant' });
+    }
+    const mainContent = document.querySelector('main') as HTMLElement;
+    if (mainContent) mainContent.style.visibility = '';
+  }
+
   function cleanupShipMode() {
     if (!shipModeActive) return;
     shipModeActive = false; entitiesReady = false;
@@ -388,6 +442,8 @@ export function startGame(onDeactivate?: () => void) {
     document.removeEventListener('astro:before-swap', handleBeforeSwap);
     reducedMotion.removeEventListener('change', handleMotionChange);
     dialog.removeEventListener('cancel', handleCancel);
+    dialog.removeEventListener('close', cleanupShipMode);
+    touch?.dispose(); touch = null;
     exitButton.removeEventListener('click', handleExit);
     for (const key of Object.keys(keys)) delete keys[key];
     window.removeEventListener('resize', resize);
@@ -399,8 +455,7 @@ export function startGame(onDeactivate?: () => void) {
     // Unlock scrolling
     window.removeEventListener('scroll', onScrollLock);
 
-    const mainContent = document.querySelector('main') as HTMLElement;
-    if (mainContent) mainContent.style.visibility = '';
+    revealPage();
     entities = []; bullets.length = 0; particles.length = 0; backgroundCanvas = null;
     art = null; artOwners = [];
     pickups.length = 0; blackHoles.length = 0;
@@ -443,11 +498,7 @@ export function startGame(onDeactivate?: () => void) {
       const t = Math.min(1, outroTime / outroDuration);
 
       // Redraw the game frame (frozen — no updates)
-      drawBackground();
-      drawEntities();
-      drawParticles();
-      drawBullets();
-      if (!victoryTriggered) drawShip();
+      drawFrame();
 
       // Glitch distortion ramps UP (reverse of intro)
       const intensity = t * t;
@@ -457,11 +508,7 @@ export function startGame(onDeactivate?: () => void) {
       // Phase 2 (0.6–1.0): reveal DOM, fade canvas out with purple flash
       if (t > 0.6) {
         // Reveal DOM once distortion is heavy enough to mask the swap
-        if (!domRevealed) {
-          domRevealed = true;
-          const mainContent = document.querySelector('main') as HTMLElement;
-          if (mainContent) mainContent.style.visibility = '';
-        }
+        revealPage();
 
         const fadeT = (t - 0.6) / 0.4; // 0→1 over the fade phase
         const flashAlpha = fadeT * 0.35;
@@ -489,6 +536,13 @@ export function startGame(onDeactivate?: () => void) {
     if (reducedMotion.matches) return;
     // intensity 0→1: no distortion → full distortion
 
+    // Work from a snapshot, since a canvas can't cheaply draw onto itself
+    glitchTmp ??= document.createElement('canvas');
+    glitchTmp.width = canvas.width;
+    glitchTmp.height = canvas.height;
+    const tmpCtx = glitchTmp.getContext('2d', { willReadFrequently: !roaming })!;
+    tmpCtx.drawImage(canvas, 0, 0);
+
     // --- Horizontal slice displacement (VHS tracking) ---
     const sliceCount = 8 + Math.floor(Math.random() * 12 * intensity);
     for (let i = 0; i < sliceCount; i++) {
@@ -496,14 +550,9 @@ export function startGame(onDeactivate?: () => void) {
       const sliceH = Math.max(1, Math.floor(2 + Math.random() * (20 * intensity)));
       const offset = (Math.random() - 0.5) * 40 * intensity;
       if (Math.abs(offset) > 1) {
-        const srcY = Math.max(0, y * dpr);
-        const srcH = Math.min(sliceH * dpr, h * dpr - srcY);
-        if (srcH > 0) {
-          try {
-            const imgData = ctx.getImageData(0, srcY, w * dpr, srcH);
-            ctx.putImageData(imgData, offset * dpr, srcY);
-          } catch (_) { /* skip this slice */ }
-        }
+        const sliceBottom = Math.min(h, y + sliceH);
+        ctx.clearRect(offset, y, w, sliceBottom - y);
+        ctx.drawImage(glitchTmp, 0, y * dpr, w * dpr, (sliceBottom - y) * dpr, offset, y, w, sliceBottom - y);
       }
     }
 
@@ -519,21 +568,15 @@ export function startGame(onDeactivate?: () => void) {
     // --- Chromatic aberration (color channel offset via compositing) ---
     if (intensity > 0.3) {
       const shift = Math.round(2 * intensity + Math.random() * 2);
-      // Snapshot current frame to a temp canvas to avoid self-referencing draws
-      if (!glitchTmp) {
-        glitchTmp = document.createElement('canvas');
-      }
-      glitchTmp.width = canvas.width;
-      glitchTmp.height = canvas.height;
-      const tmpCtx = glitchTmp.getContext('2d')!;
+      tmpCtx.clearRect(0, 0, canvas.width, canvas.height);
       tmpCtx.drawImage(canvas, 0, 0);
       // Draw offset copies with lighter blending
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.12 * intensity;
-      ctx.drawImage(glitchTmp, shift, 0);
+      ctx.drawImage(glitchTmp, shift, 0, w, h);
       ctx.globalAlpha = 0.08 * intensity;
-      ctx.drawImage(glitchTmp, -shift, 0);
+      ctx.drawImage(glitchTmp, -shift, 0, w, h);
       ctx.restore();
     }
 
@@ -632,7 +675,7 @@ export function startGame(onDeactivate?: () => void) {
     victoryTriggered = true;
     victoryTime = gameTime;
     victoryMessage = victoryMessages[Math.floor(Math.random() * victoryMessages.length)];
-    status.textContent = `${victoryMessage} Final score: ${score}. Press Escape or use Exit game to return.`;
+    status.textContent = `${victoryMessage} Final score: ${score}. ${roaming ? 'Use' : 'Press Escape or use'} Exit game to return.`;
     
     // Initial burst of fireworks
     const positions = [
@@ -643,7 +686,7 @@ export function startGame(onDeactivate?: () => void) {
       { x: w * 0.65, y: h * 0.5 },
     ];
     positions.forEach((pos, i) => {
-      setTimeout(() => spawnFirework(pos.x, pos.y), i * 150);
+      setTimeout(() => spawnFirework(pos.x, cameraY + pos.y), i * 150);
     });
   }
 
@@ -658,9 +701,18 @@ export function startGame(onDeactivate?: () => void) {
     }
   }
 
-  function shoot() {
+  /** Holding a thumb down keeps firing, but a bomb waits for a fresh tap. */
+  function shootIfReady() {
+    const tapped = touch?.takePress() ?? false;
+    if (victoryTriggered || fireCooldown > 0) return;
+    if (!keys['Space'] && !tapped && !touch?.firing) return;
+    shoot(keys['Space'] || tapped);
+    fireCooldown = fireRate;
+  }
+
+  function shoot(useBomb: boolean) {
     // Black hole bomb takes priority
-    if (hasBlackHoleBomb) {
+    if (hasBlackHoleBomb && useBomb) {
       hasBlackHoleBomb = false;
       bombIndicator?.classList.remove('active');
       const speed = 400;
@@ -752,8 +804,9 @@ export function startGame(onDeactivate?: () => void) {
     if (pickupThreshold > lastUpgradeScore && pickupThreshold > 0 && !hasBlackHoleBomb) {
       lastUpgradeScore = pickupThreshold;
       // Spawn pickup at random position (not too close to edges)
-      const px = 100 + Math.random() * (w - 200);
-      const py = 100 + Math.random() * (h - 200);
+      const margin = roaming ? 40 : 100;
+      const px = margin + Math.random() * (w - margin * 2);
+      const py = Math.min(worldH - 40, cameraY + 100 + Math.random() * (h - (roaming ? 100 + THUMB_SPACE : 200)));
       spawnPickup(px, py);
     }
   }
@@ -768,7 +821,7 @@ export function startGame(onDeactivate?: () => void) {
       const dist = Math.sqrt(dx * dx + dy * dy);
       if (dist < p.radius + 15) {
         hasBlackHoleBomb = true;
-        status.textContent = 'Black hole bomb ready. Press Space to fire.';
+        status.textContent = roaming ? 'Black hole bomb ready. Tap to fire.' : 'Black hole bomb ready. Press Space to fire.';
         bombIndicator?.classList.add('active');
         pickups.splice(i, 1);
         flashScreen();
@@ -905,29 +958,53 @@ export function startGame(onDeactivate?: () => void) {
   }
 
   function updateShip(dt: number) {
-    const acceleration = 800, friction = 0.98, maxSpeed = 500, turnSpeed = 4;
+    // Friction is per 60th of a second, whatever the screen's refresh rate
+    const acceleration = roaming ? 600 : 800, friction = 0.98 ** (dt * 60), maxSpeed = roaming ? 340 : 500, turnSpeed = 4;
     if (keys['ArrowLeft'] || keys['KeyA']) ship.angle -= turnSpeed * dt;
     if (keys['ArrowRight'] || keys['KeyD']) ship.angle += turnSpeed * dt;
     ship.thrust = keys['ArrowUp'] || keys['KeyW'];
     if (ship.thrust) { ship.vx += Math.cos(ship.angle) * acceleration * dt; ship.vy += Math.sin(ship.angle) * acceleration * dt; }
     if (keys['ArrowDown'] || keys['KeyS']) { ship.vx -= Math.cos(ship.angle) * acceleration * 0.5 * dt; ship.vy -= Math.sin(ship.angle) * acceleration * 0.5 * dt; }
+    const stick = touch?.stick;
+    if (stick) {
+      ship.angle = turnTowards(ship.angle, stick.angle, 10 * dt);
+      ship.thrust ||= stick.thrust > 0;
+      ship.vx += Math.cos(stick.angle) * stick.thrust * acceleration * dt;
+      ship.vy += Math.sin(stick.angle) * stick.thrust * acceleration * dt;
+    }
     ship.vx *= friction; ship.vy *= friction;
     const speed = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
     if (speed > maxSpeed) { ship.vx = (ship.vx / speed) * maxSpeed; ship.vy = (ship.vy / speed) * maxSpeed; }
     ship.x += ship.vx * dt; ship.y += ship.vy * dt;
     if (ship.x < -30) ship.x = w + 30; if (ship.x > w + 30) ship.x = -30;
-    if (ship.y < -30) ship.y = h + 30; if (ship.y > h + 30) ship.y = -30;
+    if (roaming) {
+      // Wrapping vertically would throw the camera across the page
+      const y = Math.max(20, Math.min(worldH - 20, ship.y));
+      if (y !== ship.y) { ship.y = y; ship.vy = 0; }
+    } else {
+      if (ship.y < -30) ship.y = h + 30; if (ship.y > h + 30) ship.y = -30;
+    }
     if (ship.thrust && Math.random() > 0.4) {
       const exhaust = ship.angle + Math.PI + (Math.random() - 0.5) * 0.6, spd = 80 + Math.random() * 80;
       particles.push({ x: ship.x - Math.cos(ship.angle) * 14, y: ship.y - Math.sin(ship.angle) * 14, vx: Math.cos(exhaust) * spd + ship.vx * 0.4, vy: Math.sin(exhaust) * spd + ship.vy * 0.4, life: 1, maxLife: 0.3 + Math.random() * 0.2, color: 'rgba(187,154,221,1)', radius: 1 + Math.random() * 1.2 });
     }
   }
 
+  function updateCamera(dt: number) {
+    if (!roaming) return;
+    // Look a little ahead, so there's more to see in the direction of fire
+    const target = ship.y - h / 2 + Math.sin(ship.angle) * h * 0.1;
+    const y = Math.max(-HUD_SPACE, Math.min(worldH - h + THUMB_SPACE, target));
+    cameraY += (y - cameraY) * (1 - Math.exp(-4 * dt));
+  }
+
   function updateBullets(dt: number) {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.pulse += dt * 10;
-      if (b.life <= 0 || b.y > h + 50) bullets.splice(i, 1);
+      // Shots stop at the edge of the screen, so nothing breaks out of sight
+      const gone = roaming ? b.y < cameraY - 20 || b.y > cameraY + h + 20 : b.y > h + 50;
+      if (b.life <= 0 || gone) bullets.splice(i, 1);
     }
   }
 
@@ -955,6 +1032,48 @@ export function startGame(onDeactivate?: () => void) {
     }
   }
 
+  function drawFrame() {
+    drawBackground();
+    ctx.save();
+    // Whole pixels keep the text sharp
+    const offset = Math.round(cameraY * dpr) / dpr;
+    ctx.translate(0, -offset);
+    // The nav isn't part of the game, but it should scroll along with the page
+    if (roaming && nav && !domRevealed) nav.style.transform = `translateY(${startCameraY - offset}px)`;
+    if (roaming && art) ctx.drawImage(art.scenery, 0, 0, art.scenery.width / dpr, art.scenery.height / dpr);
+    drawEntities();
+    drawBlackHoles();
+    drawPickups();
+    drawParticles();
+    drawBullets();
+    if (!victoryTriggered) drawShip();
+    ctx.restore();
+  }
+
+  /** Point to the nearest piece left when there's nothing in sight. */
+  function drawFinder() {
+    if (!roaming || victoryTriggered) return;
+    let nearest = Infinity;
+    for (const { destroyed, edge, y, height } of entities) {
+      if (destroyed || edge) continue;
+      const middle = y + height / 2 - cameraY;
+      if (middle >= 0 && middle <= h) return;
+      const distance = middle < 0 ? middle : middle - h;
+      if (Math.abs(distance) < Math.abs(nearest)) nearest = distance;
+    }
+    if (nearest === Infinity) return;
+    const direction = Math.sign(nearest);
+    const y = direction < 0 ? 100 : h - THUMB_SPACE;
+    const bob = reducedMotion.matches ? 0 : Math.sin(gameTime * 5) * 4;
+    ctx.save();
+    ctx.translate(w / 2, y + bob * direction);
+    ctx.scale(1, direction);
+    ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(0, 6); ctx.lineTo(12, -6);
+    ctx.strokeStyle = 'rgba(187,154,221,0.9)'; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawEntities() {
     if (art) {
       // Leftover specks fade out behind the victory message
@@ -965,6 +1084,7 @@ export function startGame(onDeactivate?: () => void) {
     }
     for (const entity of entities) {
       if (entity.alpha <= 0 || entity.cells) continue;
+      if (entity.y > cameraY + h || entity.y + entity.height < cameraY) continue;
       ctx.save(); ctx.globalAlpha = Math.max(0, entity.alpha);
       let drawX = entity.x, drawY = entity.y;
       if (entity.destroyed) { const cx = entity.x + entity.width / 2, cy = entity.y + entity.height / 2; ctx.translate(cx, cy); ctx.rotate(entity.rotation); drawX = -entity.width / 2; drawY = -entity.height / 2; }
@@ -1035,28 +1155,40 @@ export function startGame(onDeactivate?: () => void) {
     const elapsed = gameTime - victoryTime;
     const fadeIn = Math.min(1, elapsed / 0.5);
     
-    // Draw message with glow
+    // Break the message into lines that fit, with smaller text on small screens
+    const messageSize = Math.min(42, w / 14), lineHeight = messageSize * 1.3;
     ctx.save();
+    ctx.font = `bold ${messageSize}px monospace`;
+    const lines: string[] = [];
+    for (const word of victoryMessage.split(' ')) {
+      const longer = `${lines.at(-1)} ${word}`;
+      if (lines.length > 0 && ctx.measureText(longer).width < w - 40) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    const lastLine = h / 2 + ((lines.length - 1) * lineHeight) / 2;
+    const drawLines = (dx: number, dy: number) => lines.forEach((line, i) =>
+      ctx.fillText(line, w / 2 + dx, lastLine - (lines.length - 1 - i) * lineHeight + dy));
+
+    // Draw message with glow
     ctx.globalAlpha = fadeIn;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     
     // Glow layers
-    ctx.font = `bold 42px monospace`;
     ctx.fillStyle = 'rgba(160,128,196,0.3)';
-    ctx.fillText(victoryMessage, w / 2, h / 2 - 2);
-    ctx.fillText(victoryMessage, w / 2, h / 2 + 2);
-    ctx.fillText(victoryMessage, w / 2 - 2, h / 2);
-    ctx.fillText(victoryMessage, w / 2 + 2, h / 2);
+    drawLines(0, -2);
+    drawLines(0, 2);
+    drawLines(-2, 0);
+    drawLines(2, 0);
     
     // Main text
     ctx.fillStyle = 'rgba(235,230,245,1)';
-    ctx.fillText(victoryMessage, w / 2, h / 2);
+    drawLines(0, 0);
     
     // Score display
     ctx.font = `24px monospace`;
     ctx.fillStyle = 'rgba(208,216,234,0.8)';
-    ctx.fillText(`FINAL SCORE: ${score}`, w / 2, h / 2 + 50);
+    ctx.fillText(`FINAL SCORE: ${score}`, w / 2, lastLine + 50);
     
     // Exit hint (fade in after 1.5s)
     if (elapsed > 1.5) {
@@ -1064,7 +1196,7 @@ export function startGame(onDeactivate?: () => void) {
       ctx.globalAlpha = hintAlpha;
       ctx.font = `16px monospace`;
       ctx.fillStyle = 'rgba(208,216,234,1)';
-      ctx.fillText('ESC to return to reality', w / 2, h / 2 + 100);
+      ctx.fillText(roaming ? 'Exit to return to reality' : 'ESC to return to reality', w / 2, lastLine + 100);
     }
     
     ctx.restore();
@@ -1079,7 +1211,7 @@ export function startGame(onDeactivate?: () => void) {
     if (elapsed < 3 && Math.random() < 0.08) {
       spawnFirework(
         w * (0.15 + Math.random() * 0.7),
-        h * (0.2 + Math.random() * 0.4)
+        cameraY + h * (0.2 + Math.random() * 0.4)
       );
     }
   }
@@ -1120,10 +1252,7 @@ export function startGame(onDeactivate?: () => void) {
         // Intro phase: ship flies in, no player control
         updateIntro(dt);
         updateParticles(dt);
-        drawBackground();
-        drawEntities();
-        drawParticles();
-        drawShip();
+        drawFrame();
         // VHS glitch overlay masks the DOM→canvas transition
         if (introTime < glitchDuration) {
           drawGlitchOverlay(introTime / glitchDuration);
@@ -1132,10 +1261,8 @@ export function startGame(onDeactivate?: () => void) {
         // Normal gameplay
         updateShip(dt);
         fireCooldown -= dt;
-        if (keys['Space'] && fireCooldown <= 0 && !victoryTriggered) {
-          shoot();
-          fireCooldown = fireRate;
-        }
+        shootIfReady();
+        updateCamera(dt);
         updateBullets(dt); 
         updateEntities(dt); 
         updateParticles(dt);
@@ -1145,13 +1272,9 @@ export function startGame(onDeactivate?: () => void) {
         checkUpgrades();
         checkVictory();
         updateVictory();
-        drawBackground(); 
-        drawEntities();
-        drawBlackHoles();
-        drawPickups();
-        drawParticles(); 
-        drawBullets(); 
-        if (!victoryTriggered) drawShip();
+        drawFrame();
+        drawFinder();
+        if (!victoryTriggered) touch?.draw(ctx, w, h, hasBlackHoleBomb);
         drawVictory();
       }
     }
@@ -1179,10 +1302,7 @@ export function startGame(onDeactivate?: () => void) {
     if (e.target === exitButton) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
     keys[e.code] = true;
-    if (e.code === 'Space' && fireCooldown <= 0 && !victoryTriggered) {
-      shoot();
-      fireCooldown = fireRate;
-    }
+    if (e.code === 'Space' && !introActive) shootIfReady();
   }
 
   function handleKeyUp(e: KeyboardEvent) { keys[e.code] = false; }
@@ -1211,6 +1331,8 @@ export function startGame(onDeactivate?: () => void) {
 
   reducedMotion.addEventListener('change', handleMotionChange);
   dialog.addEventListener('cancel', handleCancel);
+  // Android's back gesture can close the dialog without asking first
+  dialog.addEventListener('close', cleanupShipMode);
   exitButton.addEventListener('click', handleExit);
 
   // Start the game immediately
