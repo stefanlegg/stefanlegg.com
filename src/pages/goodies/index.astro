@@ -1,0 +1,170 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+
+const byTitle = (first: { data: { title: string } }, second: { data: { title: string } }) =>
+	first.data.title.localeCompare(second.data.title);
+
+const recipes = (await getCollection("recipes")).sort(byTitle);
+const bookmarks = (await getCollection("bookmarks")).sort(byTitle);
+---
+
+<Layout title="Goodies — Stefan Legg" description="Recipes and tools from Stefan Legg.">
+  <div class="page-header">
+    <h1 class="page-title">Goodies</h1>
+    <div class="filters" role="group" aria-label="Filter goodies">
+      <button type="button" data-filter="" aria-pressed="true">All</button>
+      <button type="button" data-filter="food" aria-pressed="false">Food</button>
+      <button type="button" data-filter="tools" aria-pressed="false">Tools</button>
+    </div>
+  </div>
+
+  <section class="group" data-group="food" aria-labelledby="food">
+    <h2 class="group-title" id="food">Food</h2>
+    {recipes.map((recipe) => (
+      <a class="row recipe" href={`/goodies/${recipe.id}`}>
+        <div class="recipe-header">
+          <h3 class="recipe-title">{recipe.data.title} <span class="arrow" aria-hidden="true">→</span></h3>
+          <span class="recipe-makes">{recipe.data.makes}</span>
+        </div>
+        <p class="recipe-desc">{recipe.data.description}</p>
+      </a>
+    ))}
+  </section>
+
+  <section class="group" data-group="tools" aria-labelledby="tools">
+    <h2 class="group-title" id="tools">Tools</h2>
+    {bookmarks.map((bookmark) => (
+      <a class="row tool" href={bookmark.data.url} target="_blank" rel="noopener noreferrer">
+        <h3 class="tool-title">{bookmark.data.title} <span class="arrow" aria-hidden="true">↗</span></h3>
+        <p class="tool-desc">{bookmark.data.description}</p>
+      </a>
+    ))}
+  </section>
+</Layout>
+
+<script>
+  function show(filter: string) {
+    const groups = [...document.querySelectorAll<HTMLElement>("[data-group]")];
+    const known = groups.some((group) => group.dataset.group === filter);
+    for (const group of groups) group.hidden = known && group.dataset.group !== filter;
+    for (const button of document.querySelectorAll<HTMLElement>("[data-filter]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.filter === (known ? filter : "")));
+    }
+  }
+
+  // The filter lives in the URL, so returning from a recipe keeps the same view.
+  const showFromURL = () => show(new URLSearchParams(location.search).get("show") ?? "");
+
+  document.addEventListener("click", ({ target }) => {
+    const button = (target as Element).closest<HTMLElement>("[data-filter]");
+    if (!button) return;
+    const filter = button.dataset.filter ?? "";
+    // Preserve the router's own history state.
+    history.replaceState(history.state, "", filter ? `?show=${filter}` : location.pathname);
+    show(filter);
+  });
+  // Runs before the incoming page is painted, so the full list never flashes.
+  document.addEventListener("astro:after-swap", showFromURL);
+  showFromURL();
+</script>
+
+<style>
+  .page-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 46px 0 14px;
+  }
+  .page-title {
+    font-family: var(--font-mono); font-size: 14px; font-weight: 500;
+    letter-spacing: 4px; text-transform: uppercase;
+    color: var(--text-label);
+    display: flex; align-items: center; gap: 12px; flex: 1;
+  }
+  .page-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--text-rule);
+  }
+
+  .filters { display: flex; margin-right: -10px; }
+  .filters button {
+    min-height: 44px; padding: 0 10px;
+    border: 0; background: none; cursor: pointer;
+    font: 400 14px var(--font-mono); color: var(--text-label);
+    text-decoration: underline 2px transparent; text-underline-offset: 8px;
+    transition: color 160ms ease, text-decoration-color 160ms ease;
+  }
+  .filters button[aria-pressed="true"] {
+    color: var(--text); text-decoration-color: var(--accent);
+  }
+  .filters button:focus-visible {
+    outline: 2px solid var(--accent-bright); outline-offset: -4px; border-radius: 4px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .filters button:hover { color: var(--accent-bright); }
+  }
+  @media (scripting: none) {
+    .filters { display: none; }
+  }
+
+  .group { padding: 16px 0 48px; }
+  .group-title {
+    font-size: 36px; font-weight: 300; line-height: 1.2;
+    color: var(--text); margin-bottom: 20px;
+  }
+
+  .row {
+    display: block; text-decoration: none; color: inherit;
+    border-top: 1px solid var(--text-rule);
+    transition: background-color 160ms ease;
+  }
+  .recipe-title, .tool-title {
+    font-weight: 500; line-height: 1.3; color: var(--text);
+    transition: color 160ms ease;
+  }
+  .arrow {
+    display: inline-block; font-family: var(--font-mono); font-size: 15px;
+    color: var(--text-label); margin-left: 4px;
+    transition: transform 160ms var(--ease-out), color 160ms ease;
+  }
+
+  .recipe { padding: 24px 0; }
+  .recipe-header {
+    display: flex; justify-content: space-between;
+    align-items: baseline; gap: 16px; margin-bottom: 8px;
+  }
+  .recipe-title { font-size: 24px; }
+  .recipe-makes {
+    font-family: var(--font-mono); font-size: 14px;
+    color: var(--text-label); flex-shrink: 0;
+  }
+  .recipe-desc {
+    font-size: 20px; font-weight: 300; line-height: 1.7; color: var(--text-body);
+  }
+
+  .tool {
+    display: grid; grid-template-columns: 220px 1fr; gap: 4px 24px;
+    align-items: baseline; padding: 16px 0;
+  }
+  .tool-title { font-size: 20px; }
+  .tool-desc {
+    font-size: 18px; font-weight: 300; line-height: 1.5;
+    color: var(--text-body); text-wrap: pretty;
+  }
+
+  .row:focus-visible { background-color: var(--accent-glow); }
+  .row:focus-visible h3 { color: var(--accent-bright); }
+  @media (hover: hover) and (pointer: fine) {
+    .row:hover { background-color: var(--accent-glow); }
+    .row:hover h3 { color: var(--accent-bright); }
+    .row:hover .arrow { color: var(--accent-bright); }
+    .recipe:hover .arrow { transform: translateX(2px); }
+    .tool:hover .arrow { transform: translate(2px, -2px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .arrow { transform: none !important; }
+  }
+
+  @media (max-width: 600px) {
+    .recipe-header { flex-direction: column; gap: 4px; }
+    .tool { grid-template-columns: 1fr; }
+  }
+</style>

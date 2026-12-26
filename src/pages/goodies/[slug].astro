@@ -1,0 +1,218 @@
+---
+import { type CollectionEntry, getCollection, render } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+
+export async function getStaticPaths() {
+	const recipes = await getCollection("recipes");
+
+	return recipes.map((recipe) => ({
+		params: { slug: recipe.id },
+		props: { recipe },
+	}));
+}
+
+type Props = {
+	recipe: CollectionEntry<"recipes">;
+};
+
+const { recipe } = Astro.props;
+const { title, description, makes, time, source, ingredients } = recipe.data;
+const { Content } = await render(recipe);
+
+const scales = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
+---
+
+<Layout title={`${title} — Stefan Legg`} description={description}>
+  <article class="recipe">
+    <header class="recipe-header">
+      <h1 class="recipe-title">{title}</h1>
+      <p class="recipe-desc">{description}</p>
+      <dl class="facts">
+        <div><dt>Time</dt><dd>{time}</dd></div>
+        {source && (
+          <div><dt>Adapted from</dt><dd><a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a></dd></div>
+        )}
+      </dl>
+    </header>
+
+    <div class="columns">
+      <section class="ingredients" aria-labelledby="ingredients">
+        <h2 class="column-title" id="ingredients">Ingredients</h2>
+        <div class="scale">
+          <p class="scale-summary">
+            <span>Makes <span class="makes" data-amount={makes}>{makes}</span></span>
+            <output class="scale-value" for="scale">1×</output>
+          </p>
+          <div class="slider">
+            <div class="stops" aria-hidden="true">
+              {scales.map((scale) => <span class:list={{ original: scale === 1 }} />)}
+            </div>
+            <input
+              id="scale" type="range" aria-label="Scale recipe"
+              min={scales[0]} max={scales[scales.length - 1]} step="0.5" value="1"
+            />
+          </div>
+        </div>
+        {Object.entries(ingredients).map(([group, items]) => (
+          <h3 class="group-title">{group}</h3>
+          <ul>
+            {Object.entries(items).map(([ingredient, amount]) => (
+              <li><span class="amount" data-amount={amount}>{amount}</span> <span>{ingredient}</span></li>
+            ))}
+          </ul>
+        ))}
+      </section>
+      <section aria-labelledby="steps">
+        <h2 class="column-title" id="steps">Steps</h2>
+        <div class="post method"><Content /></div>
+      </section>
+    </div>
+  </article>
+</Layout>
+
+<script>
+  import { scaleAmount } from "@/lib/scale-amount";
+
+  document.addEventListener("astro:page-load", () => {
+    const slider = document.querySelector<HTMLInputElement>("#scale");
+    if (!slider) return;
+    const makes = document.querySelector<HTMLElement>(".makes");
+    const value = document.querySelector<HTMLElement>(".scale-value");
+
+    const render = () => {
+      const scale = slider.valueAsNumber;
+      for (const el of document.querySelectorAll<HTMLElement>("[data-amount]")) {
+        el.textContent = scaleAmount(el.dataset.amount ?? "", scale);
+      }
+      if (value) value.textContent = `${scale}×`;
+      slider.setAttribute("aria-valuetext", `${scale} times, makes ${makes?.textContent}`);
+    };
+
+    // Lets a list taller than the window scroll to its end before it sticks.
+    const list = document.querySelector<HTMLElement>(".ingredients");
+    if (list) {
+      new ResizeObserver(() => {
+        list.style.setProperty("--height", `${list.offsetHeight}px`);
+      }).observe(list);
+    }
+
+    slider.addEventListener("input", render);
+    // A reload can restore the slider to its last position.
+    render();
+  });
+</script>
+
+<style>
+  .recipe { padding: 56px 0 80px; }
+  .recipe-header { margin-bottom: 48px; }
+  .recipe-title {
+    font-size: clamp(32px, 6vw, 48px);
+    font-weight: 400; line-height: 1.2; text-wrap: balance;
+    color: var(--text); margin-bottom: 12px;
+  }
+  .recipe-desc {
+    font-size: 22px; font-weight: 300; line-height: 1.6; color: var(--text-body);
+  }
+  .facts {
+    display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 20px;
+    font-family: var(--font-mono); font-size: 14px;
+  }
+  .facts div { display: flex; gap: 10px; }
+  .facts dt { color: var(--text-label); }
+  .facts dd { color: var(--accent-bright); }
+  .facts a { color: inherit; text-underline-offset: 4px; text-decoration: underline 1px var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    .facts a:hover { color: var(--text); }
+  }
+
+  .columns {
+    display: grid; grid-template-columns: 280px 1fr; gap: 56px;
+    align-items: start;
+  }
+  /* Keep the amounts in view while working through a long method. */
+  .ingredients { position: sticky; top: min(32px, 100vh - var(--height, 0px) - 32px); }
+  .column-title {
+    font-size: 24px; font-weight: 500; line-height: 1.3;
+    color: var(--text); margin-bottom: 16px;
+  }
+  .scale { margin-bottom: 12px; font-family: var(--font-mono); font-size: 14px; }
+  .scale-summary {
+    display: flex; justify-content: space-between; gap: 12px;
+    line-height: 1.5; color: var(--text-label);
+  }
+  .makes, .scale-value { color: var(--accent-bright); }
+
+  .slider { --thumb: 20px; position: relative; height: 44px; }
+  .stops {
+    position: absolute; inset: 0; padding: 0 calc(var(--thumb) / 2 - 2.5px);
+    display: flex; justify-content: space-between; align-items: center;
+    background: linear-gradient(var(--text-faint), var(--text-faint)) center / calc(100% - var(--thumb)) 1px no-repeat;
+  }
+  .stops span {
+    width: 5px; height: 5px; border-radius: 50%; background: #5b5f6d;
+  }
+  .stops .original { background: var(--accent-bright); }
+
+  .slider input {
+    appearance: none; position: relative;
+    display: block; width: 100%; height: 100%; margin: 0;
+    background: none; cursor: pointer; touch-action: pan-y;
+  }
+  .slider input::-webkit-slider-thumb {
+    appearance: none; width: var(--thumb); height: var(--thumb);
+    border: 2px solid var(--accent-bright); border-radius: 50%;
+    background: var(--bg); transition: background-color 160ms ease;
+  }
+  .slider input::-moz-range-thumb {
+    box-sizing: border-box; width: var(--thumb); height: var(--thumb);
+    border: 2px solid var(--accent-bright); border-radius: 50%;
+    background: var(--bg); transition: background-color 160ms ease;
+  }
+  .slider input:is(:hover, :active)::-webkit-slider-thumb { background: var(--accent); }
+  .slider input:is(:hover, :active)::-moz-range-thumb { background: var(--accent); }
+  .slider input:focus-visible { outline: none; }
+  .slider input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); outline-offset: 3px; }
+  .slider input:focus-visible::-moz-range-thumb { outline: 2px solid var(--text); outline-offset: 3px; }
+  @media (scripting: none) {
+    .slider, .scale-value { display: none; }
+  }
+
+  .group-title {
+    font-size: 20px; font-weight: 500; line-height: 1.3;
+    color: var(--text); margin-bottom: 8px;
+  }
+  .ingredients ul { list-style: none; }
+  .ingredients ul:not(:last-child) { margin-bottom: 24px; }
+  .ingredients li {
+    display: grid; grid-template-columns: 96px 1fr; gap: 12px;
+    align-items: baseline; padding: 7px 0;
+    border-top: 1px solid var(--text-rule);
+    line-height: 1.4; color: var(--text-body);
+  }
+  .amount { font-family: var(--font-mono); font-size: 14px; color: var(--accent-bright); }
+
+  .method :global(ol) { list-style: none; padding: 0; counter-reset: step; }
+  .method :global(ol > li) {
+    counter-increment: step; position: relative;
+    padding-left: 40px; margin-bottom: 20px; line-height: 1.6;
+  }
+  .method :global(ol > li)::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 0;
+    font-family: var(--font-mono); font-size: 16px; line-height: 32px;
+    color: var(--accent-bright);
+  }
+  .method :global(h2) {
+    font-size: 24px; font-weight: 500; line-height: 1.3; margin: 40px 0 12px;
+  }
+  .method :global(h3) {
+    font-size: 20px; font-weight: 500; line-height: 1.3; margin: 32px 0 12px;
+  }
+  .method :global(h3:first-child) { margin-top: 0; }
+  .method :global(p) { line-height: 1.6; }
+
+  @media (max-width: 720px) {
+    .columns { grid-template-columns: 1fr; gap: 40px; }
+    .ingredients { position: static; }
+  }
+</style>

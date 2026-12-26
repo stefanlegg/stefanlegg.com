@@ -15,7 +15,7 @@ A modern, fast portfolio website built with Astro, TypeScript, and Tailwind CSS.
 ```
 src/
 ├── components/      # Reusable Astro components
-├── content/         # Blog posts and bookmarks (Markdown)
+├── content/         # Blog posts, recipes, and bookmarks (Markdown)
 ├── data/           # Site configuration and projects data
 ├── layouts/        # Page layouts
 ├── pages/          # Route-based pages
@@ -62,7 +62,7 @@ All commands are run from the root of the project:
 
 All content and data can be found in two main locations:
 
-- **Content** (`src/content/`): Markdown for blog posts and bookmarks
+- **Content** (`src/content/`): Markdown for blog posts, recipes, and bookmarks
 - **Data** (`src/data/`): Site configuration, projects, and personal information
 
 ## 📄 License
