@@ -54,7 +54,7 @@ a:focus-visible {
 	}
 
 	.changelog-entry:hover, .changelog-arrow,
-	.post-row:hover, .bookmark-row:hover, .project-item:hover,
+	.post-row:hover, .project-item:hover,
 	.scroll-secret {
 		transform: none !important;
 	}

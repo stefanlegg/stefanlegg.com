@@ -9,6 +9,9 @@ import { SITE_URL } from "./src/data/config";
 export default defineConfig({
 	integrations: [sitemap(), robotsTxt()],
 	compressHTML: true,
+	redirects: {
+		"/bookmarks": "/goodies?show=tools",
+	},
 	fonts: [
 		{
 			name: "Crimson Pro",
