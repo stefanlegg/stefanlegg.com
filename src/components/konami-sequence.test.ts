@@ -53,6 +53,14 @@ describe("createSequenceMatcher", () => {
 		}
 	});
 
+	it("reports progress, and starts over on a mistake", () => {
+		const matcher = createSequenceMatcher(KONAMI_CODE);
+		for (const key of KONAMI_CODE.slice(0, 4)) matcher.feed(key);
+		expect(matcher.progress).toBe(4);
+		matcher.feed("KeyA");
+		expect(matcher.progress).toBe(0);
+	});
+
 	it("can trigger again after reset", () => {
 		const matcher = createSequenceMatcher(KONAMI_CODE);
 		// First trigger

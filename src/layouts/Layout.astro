@@ -4,6 +4,7 @@ import SEOTags from "@/components/seo/SEOTags.astro";
 import type { HeadTags } from "@/utils/types/HeadTags";
 import Header from "../components/Header.astro";
 import KonamiGame from "../components/KonamiGame.astro";
+import ScrollSecret from "../components/ScrollSecret.astro";
 
 import "@/styles/tailwind.css";
 import "@/styles/post.css";
@@ -32,10 +33,7 @@ const { ...headTags } = Astro.props;
       </div>
     </div>
 
-    <div class="scroll-secret">
-      <span>huh, still scrolling? try another method...</span>
-      <span class="hint">↑↑↓↓←→←→BA</span>
-    </div>
+    <ScrollSecret />
 
     <KonamiGame />
   </body>
@@ -120,40 +118,4 @@ const { ...headTags } = Astro.props;
   @media (max-width: 600px) {
     .page { padding: 0 20px; }
   }
-
-  /* Scroll secret */
-  .scroll-secret {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    text-align: center;
-    padding: 30px 20px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: rgba(208, 216, 234, 0.25);
-    letter-spacing: 1px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    pointer-events: none;
-    user-select: none;
-    opacity: 0;
-    transform: translateY(100%);
-    transition: opacity 1.5s ease, transform 0.8s ease;
-    z-index: 10;
-  }
-  .scroll-secret .hint {
-    font-size: 11px;
-    letter-spacing: 3px;
-  }
-  .scroll-secret.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  /* Hide overscroll hint on touch/mobile devices */
-  @media (pointer: coarse), (hover: none) {
-    .scroll-secret { display: none; }
-  }
-
 </style>

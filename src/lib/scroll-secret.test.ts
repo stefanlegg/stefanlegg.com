@@ -8,6 +8,7 @@ function setup(mouse: boolean) {
   });
   const documentTarget = Object.assign(new EventTarget(), {
     documentElement: { scrollHeight: 1000 },
+    querySelector: (): object | null => null,
   });
   vi.stubGlobal("window", windowTarget);
   vi.stubGlobal("document", documentTarget);
@@ -18,7 +19,18 @@ function setup(mouse: boolean) {
   function wheel(deltaY = 100) {
     windowTarget.dispatchEvent(Object.assign(new Event("wheel"), { deltaY }));
   }
-  return { wheel, classes, element, documentTarget };
+  function pull(distance = 100) {
+    const touch = (type: string, clientY: number) =>
+      windowTarget.dispatchEvent(Object.assign(new Event(type), { touches: [{ clientY }] }));
+    touch("touchstart", 500);
+    touch("touchmove", 500 - distance / 2);
+    touch("touchmove", 500 - distance);
+  }
+  function scrollTo(scrollY: number) {
+    windowTarget.scrollY = scrollY;
+    windowTarget.dispatchEvent(new Event("scroll"));
+  }
+  return { wheel, pull, scrollTo, classes, element, documentTarget };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -37,7 +49,29 @@ it("reveals only after repeated bottom scrolling, resets upward, and stops liste
   expect(classes.has("visible")).toBe(false);
 });
 
-it("does not offer the keyboard discovery hint to touch-only visitors", () => {
+it("reveals after one pull past the bottom on touch screens, and hides on the way up", () => {
+  const { pull, scrollTo, classes, element } = setup(false);
+  initScrollSecret(element);
+  for (let i = 0; i < 5; i++) pull(20);
+  expect(classes.has("visible")).toBe(false);
+  pull();
+  expect(classes.has("visible")).toBe(true);
+  scrollTo(200);
+  expect(classes.has("visible")).toBe(false);
+  for (let i = 0; i < 5; i++) pull();
+  expect(classes.has("visible")).toBe(false);
+});
+
+it("ignores drags while a dialog is open", () => {
+  const { pull, classes, element, documentTarget } = setup(false);
+  initScrollSecret(element);
+  pull(0); // the tap that opens it
+  documentTarget.querySelector = () => ({});
+  for (let i = 0; i < 5; i++) pull();
+  expect(classes.has("visible")).toBe(false);
+});
+
+it("ignores the wheel on touch screens", () => {
   const { wheel, classes, element } = setup(false);
   initScrollSecret(element);
   for (let i = 0; i < 8; i++) wheel();

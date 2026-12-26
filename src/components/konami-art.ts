@@ -56,6 +56,16 @@ export interface PageArt {
 	rows: number;
 }
 
+/** The part of the page to copy. `top` is relative to the viewport. */
+export interface View {
+	top: number;
+	width: number;
+	height: number;
+	dpr: number;
+	/** Keep the copies in memory, for a game canvas that lives there too. */
+	inMemory: boolean;
+}
+
 const isClear = (color: string) => color === "transparent" || /[,/]\s*0\)$/.test(color);
 
 /** Position a copy over the original, keeping any rotation of its own. */
@@ -211,12 +221,20 @@ function measurePseudos(el: HTMLElement) {
 	return measured;
 }
 
-/** Collect copies of the visible artwork. Runs in one go, before anything moves. */
-export function measureArt(root: HTMLElement): { layers: Layer[]; labels: Label[] } {
+/** Collect copies of the artwork in view. Runs in one go, before anything moves. */
+export function measureArt(
+	root: HTMLElement,
+	view: Pick<View, "top" | "width" | "height">,
+): { layers: Layer[]; labels: Label[] } {
 	const layers: Layer[] = [];
 	const labels: Label[] = [];
 	const onScreen = ({ left, top, right, bottom, width, height }: DOMRect) =>
-		width > 0 && height > 0 && right > 0 && bottom > 0 && left < innerWidth && top < innerHeight;
+		width > 0 &&
+		height > 0 &&
+		right > 0 &&
+		bottom > view.top &&
+		left < view.width &&
+		top < view.top + view.height;
 
 	function add(node: HTMLElement | SVGElement, look: Look, scenery = false) {
 		if (look.opacity < 1) node.style.opacity = String(look.opacity);
@@ -367,26 +385,29 @@ async function drawBitmap(ctx: CanvasRenderingContext2D, { source, rect, fit, op
 async function drawNodes(
 	ctx: CanvasRenderingContext2D,
 	nodes: Element[],
-	width: number,
-	height: number,
+	{ top, width, height }: View,
 ) {
 	const page = document.createElement("div");
 	page.style.cssText = `position: relative; width: ${width}px; height: ${height}px; overflow: hidden`;
-	page.append(...nodes);
+	const content = document.createElement("div");
+	content.style.cssText = `position: absolute; left: 0; top: ${-top}px; width: ${width}px`;
+	content.append(...nodes);
+	page.append(content);
 	const html = new XMLSerializer().serializeToString(page);
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
 	const image = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-	ctx.drawImage(image, 0, 0, width, height);
+	ctx.drawImage(image, 0, top, width, height);
 }
 
-async function paint(layers: Layer[], width: number, height: number, dpr: number) {
+async function paint(layers: Layer[], view: View) {
+	const { top, width, height, dpr, inMemory } = view;
 	const canvas = document.createElement("canvas");
 	canvas.width = width * dpr;
 	canvas.height = height * dpr;
-	// The game canvas lives in memory, so keep this there too for cheap copies.
-	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	const ctx = canvas.getContext("2d", { willReadFrequently: inMemory });
 	if (!ctx) throw new Error("Canvas is unavailable");
 	ctx.scale(dpr, dpr);
+	ctx.translate(0, -top);
 
 	// WebKit draws an SVG image before the bitmaps inside it have loaded, so
 	// draw those separately, between the layers above and below them.
@@ -396,29 +417,23 @@ async function paint(layers: Layer[], width: number, height: number, dpr: number
 			nodes.push(content);
 			continue;
 		}
-		if (nodes.length > 0) await drawNodes(ctx, nodes, width, height);
+		if (nodes.length > 0) await drawNodes(ctx, nodes, view);
 		nodes = [];
 		// One missing image shouldn't take the rest of the page with it.
 		await drawBitmap(ctx, content).catch(() => {});
 	}
-	if (nodes.length > 0) await drawNodes(ctx, nodes, width, height);
+	if (nodes.length > 0) await drawNodes(ctx, nodes, view);
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	return canvas;
 }
 
-export async function renderArt(
-	layers: Layer[],
-	width: number,
-	height: number,
-	dpr: number,
-): Promise<PageArt> {
+export async function renderArt(layers: Layer[], view: View): Promise<PageArt> {
+	const { width, height } = view;
 	const [scenery, art] = await Promise.all(
 		[true, false].map((kind) =>
 			paint(
 				layers.filter((layer) => layer.scenery === kind),
-				width,
-				height,
-				dpr,
+				view,
 			),
 		),
 	);

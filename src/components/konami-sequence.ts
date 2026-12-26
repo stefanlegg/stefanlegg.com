@@ -15,6 +15,10 @@ export function createSequenceMatcher(sequence: string[]) {
 			}
 			return false;
 		},
+		/** How many steps have been entered correctly so far. */
+		get progress() {
+			return index;
+		},
 		reset() {
 			index = 0;
 		},
