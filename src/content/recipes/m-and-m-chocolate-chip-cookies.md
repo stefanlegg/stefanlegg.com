@@ -19,14 +19,14 @@ ingredients:
     Salt: 1/2 tsp
     Semi-sweet chocolate chips: 135 g
   For topping:
-    M&M’s: 90 g
+    M&M’s: 165 g
 ---
 
 1. Beat the butter and both sugars on medium for 2 minutes, until creamy. Beat in the egg and vanilla, then scrape down the bowl.
 2. Whisk the flour, cornstarch, baking soda, and salt in another bowl. Mix them in on low until just combined, then mix in the chocolate chips. Save the M&M’s for later.
 3. Cover and chill for at least 1 hour, or overnight.
 4. Heat the oven to 350°F and line your baking sheets with parchment. Let the dough sit on the counter for 10 minutes.
-5. Put the M&M’s in a bowl. Roll 65 g balls of dough, press the top of each one into the M&M’s, and set them 3 inches apart, candy side up.
+5. Put the M&M’s in a bowl. Roll 65 g balls of dough, press the top of each one into the M&M’s so it picks up about 15, and set them 3 inches apart, candy side up.
 6. Bake for about 13 minutes, checking from 12, until the edges are golden brown and the middles still look a little underdone.
 7. If there are any bare spots, press in a few more M&M’s as soon as the cookies come out of the oven. Cool on the sheet for 5 minutes, then move them to a rack.
 
@@ -44,4 +44,4 @@ This uses up two full sticks of butter and makes 16 cookies. The math lands on 1
 - 1 1/3 tsp baking soda
 - 2/3 tsp salt
 - 180 g semi-sweet chocolate chips
-- 120 g M&M’s
+- 220 g M&M’s
