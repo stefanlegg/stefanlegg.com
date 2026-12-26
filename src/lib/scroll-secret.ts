@@ -1,5 +1,4 @@
 const WHEEL_THRESHOLD = 6;
-const PULL_THRESHOLD = 3;
 const PULL_DISTANCE = 40;
 /** Mobile toolbars slide around, so the bottom is a little fuzzy there. */
 const TOUCH_SLACK = 24;
@@ -11,9 +10,9 @@ export function initScrollSecret(element: HTMLElement): void {
 		document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
 	let overscrollCount = 0;
 
-	function pushPast(threshold: number) {
+	function pushPast() {
 		overscrollCount++;
-		if (overscrollCount >= threshold) element.classList.add("visible");
+		if (overscrollCount >= WHEEL_THRESHOLD) element.classList.add("visible");
 	}
 	function reset() {
 		element.classList.remove("visible");
@@ -25,7 +24,7 @@ export function initScrollSecret(element: HTMLElement): void {
 			"wheel",
 			(e) => {
 				if (e.deltaY > 0) {
-					if (distanceToBottom() <= 10) pushPast(WHEEL_THRESHOLD);
+					if (distanceToBottom() <= 10) pushPast();
 				} else if (e.deltaY < 0) {
 					reset();
 				}
@@ -33,7 +32,8 @@ export function initScrollSecret(element: HTMLElement): void {
 			options,
 		);
 	} else {
-		// Count separate pulls that begin at the bottom and keep going.
+		// One pull is enough, as long as it begins at the bottom. The scroll that
+		// gets there doesn't count.
 		let startY: number | null = null;
 		window.addEventListener(
 			"touchstart",
@@ -50,7 +50,7 @@ export function initScrollSecret(element: HTMLElement): void {
 			({ touches }) => {
 				if (startY === null || startY - touches[0].clientY < PULL_DISTANCE) return;
 				startY = null;
-				pushPast(PULL_THRESHOLD);
+				element.classList.add("visible");
 			},
 			options,
 		);

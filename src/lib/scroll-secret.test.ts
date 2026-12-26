@@ -49,12 +49,10 @@ it("reveals only after repeated bottom scrolling, resets upward, and stops liste
   expect(classes.has("visible")).toBe(false);
 });
 
-it("reveals after three pulls past the bottom on touch screens, and hides on the way up", () => {
+it("reveals after one pull past the bottom on touch screens, and hides on the way up", () => {
   const { pull, scrollTo, classes, element } = setup(false);
   initScrollSecret(element);
   for (let i = 0; i < 5; i++) pull(20);
-  pull();
-  pull();
   expect(classes.has("visible")).toBe(false);
   pull();
   expect(classes.has("visible")).toBe(true);
@@ -67,8 +65,6 @@ it("reveals after three pulls past the bottom on touch screens, and hides on the
 it("ignores drags while a dialog is open", () => {
   const { pull, classes, element, documentTarget } = setup(false);
   initScrollSecret(element);
-  pull();
-  pull();
   pull(0); // the tap that opens it
   documentTarget.querySelector = () => ({});
   for (let i = 0; i < 5; i++) pull();
